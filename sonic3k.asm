@@ -44,6 +44,10 @@ Size_of_Snd_driver2_guess = $690
 
 Size_of_Snd_Bank1 = $3EFC
 ; This particular bank has its contents aligned to the end
+
+REV_0619	= 0	; June 19, 1994 prototype
+REV_FINAL	= 1	; Final
+gameRevision	= REV_FINAL
 ; ---------------------------------------------------------------------------
 
 StartOfROM:
@@ -51,22 +55,79 @@ StartOfROM:
 		fatal "StartOfROM was $\{*} but it should be 0"
 	endif
 
-Vectors:	dc.l	0,	EntryPoint,	ErrorTrap,	ErrorTrap		; 0
-		dc.l	ErrorTrap,	ErrorTrap,	ErrorTrap,	ErrorTrap	; 4
-		dc.l	ErrorTrap,	ErrorTrap,	ErrorTrap,	ErrorTrap	; 8
-		dc.l	ErrorTrap,	ErrorTrap,	ErrorTrap,	ErrorTrap	; 12
-		dc.l	ErrorTrap,	ErrorTrap,	ErrorTrap,	ErrorTrap	; 16
-		dc.l	ErrorTrap,	ErrorTrap,	ErrorTrap,	ErrorTrap	; 20
-		dc.l	ErrorTrap,	ErrorTrap,	ErrorTrap,	ErrorTrap	; 24
-		dc.l	H_int_jump,	ErrorTrap,	V_int_jump,	ErrorTrap	; 28
-		dc.l	ErrorTrap,	ErrorTrap,	ErrorTrap,	ErrorTrap	; 32
-		dc.l	ErrorTrap,	ErrorTrap,	ErrorTrap,	ErrorTrap	; 36
-		dc.l	ErrorTrap,	ErrorTrap,	ErrorTrap,	ErrorTrap	; 40
-		dc.l	ErrorTrap,	ErrorTrap,	ErrorTrap,	ErrorTrap	; 44
-		dc.l	ErrorTrap,	ErrorTrap,	ErrorTrap,	ErrorTrap	; 48
-		dc.l	ErrorTrap,	ErrorTrap,	ErrorTrap,	ErrorTrap	; 52
-		dc.l	ErrorTrap,	ErrorTrap,	ErrorTrap,	ErrorTrap	; 56
-		dc.l	ErrorTrap,	ErrorTrap,	ErrorTrap,	ErrorTrap	; 60
+Vectors:
+	if gameRevision<=REV_0619
+		dc.l	$1000000	; Initial stack (0619)
+	else
+		dc.l	0		; Initial stack (Final)
+	endif
+		dc.l	EntryPoint	; Start of program
+		dc.l	ErrorTrap	; Bus error
+		dc.l	ErrorTrap	; Address error
+		dc.l	ErrorTrap	; Illegal instruction
+		dc.l	ErrorTrap	; Zero division
+		dc.l	ErrorTrap	; CHK exception
+		dc.l	ErrorTrap	; TRAPV exception
+		dc.l	ErrorTrap	; Priviledge violation
+		dc.l	ErrorTrap	; Trace exception
+		dc.l	ErrorTrap	; Line-A emulator
+		dc.l	ErrorTrap	; Line-F emulator
+		dc.l	ErrorTrap	; Reserved/unused
+		dc.l	ErrorTrap	; Reserved/unused
+		dc.l	ErrorTrap	; Reserved/unused
+		dc.l	ErrorTrap	; Reserved/unused
+		dc.l	ErrorTrap	; Reserved/unused
+		dc.l	ErrorTrap	; Reserved/unused
+		dc.l	ErrorTrap	; Reserved/unused
+		dc.l	ErrorTrap	; Reserved/unused
+		dc.l	ErrorTrap	; Reserved/unused
+		dc.l	ErrorTrap	; Reserved/unused
+		dc.l	ErrorTrap	; Reserved/unused
+		dc.l	ErrorTrap	; Reserved/unused
+		dc.l	ErrorTrap	; Spurious interrupt
+		dc.l	ErrorTrap	; IRQ1
+		dc.l	ErrorTrap	; IRQ2 (EXT)
+		dc.l	ErrorTrap	; IRQ3
+		dc.l	H_int_jump	; IRQ4 (horizontal interrupt)
+		dc.l	ErrorTrap	; IRQ5
+		dc.l	V_int_jump	; IRQ6 (horizontal interrupt)
+		dc.l	ErrorTrap	; TRAP1
+		dc.l	ErrorTrap	; TRAP2
+		dc.l	ErrorTrap	; TRAP3
+		dc.l	ErrorTrap	; TRAP4
+		dc.l	ErrorTrap	; TRAP5
+		dc.l	ErrorTrap	; TRAP6
+		dc.l	ErrorTrap	; TRAP7
+		dc.l	ErrorTrap	; TRAP8
+		dc.l	ErrorTrap	; TRAP9
+		dc.l	ErrorTrap	; TRAPA
+		dc.l	ErrorTrap	; TRAPB
+		dc.l	ErrorTrap	; TRAPC
+		dc.l	ErrorTrap	; TRAPD
+		dc.l	ErrorTrap	; TRAPE
+		dc.l	ErrorTrap	; TRAPF
+		dc.l	ErrorTrap	; Reserved/unused
+		dc.l	ErrorTrap	; Reserved/unused
+		dc.l	ErrorTrap	; Reserved/unused
+		dc.l	ErrorTrap	; Reserved/unused
+		dc.l	ErrorTrap	; Reserved/unused
+		dc.l	ErrorTrap	; Reserved/unused
+		dc.l	ErrorTrap	; Reserved/unused
+		dc.l	ErrorTrap	; Reserved/unused
+		dc.l	ErrorTrap	; Reserved/unused
+		dc.l	ErrorTrap	; Reserved/unused
+		dc.l	ErrorTrap	; Reserved/unused
+		dc.l	ErrorTrap	; Reserved/unused
+		dc.l	ErrorTrap	; Reserved/unused
+		dc.l	ErrorTrap	; Reserved/unused
+	if gameRevision<=REV_0619
+		dc.l	ErrorTrap+$FF000000	; Reserved/unused (0619)
+	else
+		dc.l	ErrorTrap	; Reserved/unused (Final)
+	endif
+		dc.l	ErrorTrap	; Reserved/unused
+		dc.l	ErrorTrap	; Reserved/unused
+		dc.l	ErrorTrap	; Reserved/unused
 Header:		dc.b "SEGA GENESIS    "
 Copyright:	dc.b "(C)SEGA 1994.JUN"
 Domestic_Name:	dc.b "SONIC & KNUCKLES                                "
