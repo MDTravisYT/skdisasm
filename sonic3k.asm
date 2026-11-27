@@ -45,9 +45,10 @@ Size_of_Snd_driver2_guess = $690
 Size_of_Snd_Bank1 = $3EFC
 ; This particular bank has its contents aligned to the end
 
-REV_0618	= 0	; June 18, 1994 prototype
-REV_0619	= 1	; June 19, 1994 prototype
-REV_FINAL	= 2	; Final
+REV_0612	= 0	; June 12, 1994 prototype
+REV_0618	= 1	; June 18, 1994 prototype
+REV_0619	= 2	; June 19, 1994 prototype
+REV_FINAL	= 3	; Final
 gameRevision	= REV_FINAL
 ; ---------------------------------------------------------------------------
 
@@ -121,7 +122,9 @@ Vectors:
 		dc.l	ErrorTrap	; Reserved/unused
 		dc.l	ErrorTrap	; Reserved/unused
 		dc.l	ErrorTrap	; Reserved/unused
-	if gameRevision<=REV_0619
+	if gameRevision<=REV_0612
+		dc.l	ErrorTrap	; Reserved/unused
+	elseif gameRevision<=REV_0619
 		dc.l	ErrorTrap+$FF000000	; Reserved/unused (0618, 0619)
 	else
 		dc.l	ErrorTrap	; Reserved/unused (Final)
@@ -172,7 +175,11 @@ Country_Code:	dc.b "JUE             "
 ErrorTrap:
 		nop
 		nop
+	if gameRevision<=REV_0612
+		bra.s	ErrorTrap
+	else
 		nop
+	endif
 ; ---------------------------------------------------------------------------
 
 EntryPoint:
@@ -354,7 +361,10 @@ Test_LockOn:
 		moveq	#0,d1
 		bra.s	SonicAndKnucklesStartup
 	else
+	if gameRevision<=REV_0612 ; line only exists from 0618 onwards
+	else
 		move.b	#0,(SRAM_access_flag).l		; disable SRAM access
+	endif
 		lea	(SegaHeadersText).l,a1
 		moveq	#1,d4	; test for both MEGA DRIVE and GENESIS
 
@@ -374,7 +384,10 @@ Test_SystemString:
 		tst.b	d3
 		beq.s	DetermineWhichGame
 		dbf	d4,Test_SystemString
+	if gameRevision<=REV_0612 ; line only exists from 0618 onwards
+	else
 		moveq	#-1,d1
+	endif
 		move.l	(SegaHeadersText).l,d0		; test to see if SEGA is at the locked on ROM's $100
 		cmp.l	(LockonHeader).l,d0
 		bne.w	SonicAndKnucklesStartup
@@ -1623,6 +1636,10 @@ Pause_Main:
 		tst.w	(Game_paused).w
 		bne.s	+
 		move.b	(Ctrl_1_pressed).w,d0
+	if gameRevision<=REV_0612 ; line was removed 0618 onwards
+		or.b	(Ctrl_2_pressed).w,d0
+	else
+	endif
 		andi.b	#button_start_mask,d0	; is Start pressed?
 		beq.w	Pause_NoPause	; if not, branch
 
@@ -1665,6 +1682,10 @@ Pause_NoSlowMo:
 
 Pause_ChkStart:
 		move.b	(Ctrl_1_pressed).w,d0
+	if gameRevision<=REV_0612 ; line was removed 0618 onwards
+		or.b	(Ctrl_2_pressed).w,d0
+	else
+	endif
 		andi.b	#button_start_mask,d0
 		beq.s	Pause_Loop
 
@@ -5585,6 +5606,10 @@ Wait_SegaS3K:
 		move.b	#VInt_ID_14,(V_int_routine).w
 		bsr.w	Wait_VSync				; Wait for SEGA sound
 		move.b	(Ctrl_1_pressed).w,d0
+	if gameRevision<=REV_0612 ; line was removed 0618 onwards
+		or.b	(Ctrl_2_pressed).w,d0
+	else
+	endif
 		andi.b	#button_start_mask,d0
 		bne.w	loc_3FE4				; If start was pressed, skip ahead
 		tst.w	(Demo_timer).w
@@ -5633,6 +5658,10 @@ Wait_TitleS3K:
 		jsr	(Render_Sprites).l
 		bsr.w	Process_Nem_Queue_Init
 		move.b	(Ctrl_1_pressed).w,d0
+	if gameRevision<=REV_0612 ; line was removed 0618 onwards
+		or.b	(Ctrl_2_pressed).w,d0
+	else
+	endif
 		andi.b	#button_start_mask,d0
 		bne.w	loc_4090			; If start was pressed, skip straight to title
 		cmpi.w	#$C,(Title_anim_frame).w
@@ -5717,7 +5746,10 @@ loc_41D4:
 		tst.w	(Demo_timer).w
 		beq.w	loc_4278			; If the timer has run out, go do the level demos
 		move.b	(Ctrl_1_pressed).w,d0
+	if gameRevision<=REV_0612 ; line was added 0618 onwards
+	else
 		or.b	(Ctrl_2_pressed).w,d0
+	endif
 		andi.b	#button_start_mask,d0
 		beq.w	loc_41D4			; Repeat until start has been pressed on either controller
 		move.b	#GameMode_Level,(Game_mode).w
@@ -7215,6 +7247,10 @@ Obj_SKTitle_IconDisplay:
 		andi.b	#$7F,d0
 		bne.s	loc_5B9E			; If selection is currently, being rotated, branch
 		move.b	(Ctrl_1_pressed).w,d0
+	if gameRevision<=REV_0612 ; line was removed 0618 onwards
+		or.b	(Ctrl_2_pressed).w,d0
+	else
+	endif
 		btst	#button_up,d0
 		beq.s	loc_5B6E
 		subq.b	#8,angle(a0)			; if down was pressed, rotate backwards
@@ -9583,6 +9619,10 @@ Demo_PlayRecord:
 
 loc_761E:
 		move.b	(Ctrl_1_pressed).w,d0
+	if gameRevision<=REV_0612 ; line was removed 0618 onwards
+		or.b	(Ctrl_2_pressed).w,d0
+	else
+	endif
 		andi.b	#button_start_mask,d0
 		beq.s	loc_762E
 		move.b	#GameMode_TitleScreen,(Game_mode).w
@@ -10224,10 +10264,16 @@ locret_7D12:
 ; ---------------------------------------------------------------------------
 
 LevelSelect_SpecialStageCheck:
+	if gameRevision<=REV_0612
+		move.b	#0,(Blue_spheres_menu_flag).w
+		move.b	#GameMode_BlueSpheresTitle,(Game_mode).w
+		rts
+	else	; 0618 onwards
 		tst.w	(SK_alone_flag).w
 		beq.s	LevelSelect_SpecialStage
 		move.b	#1,(SK_special_stage_flag).w
 		bra.s	LevelSelect_SpecialStage
+	endif
 ; ---------------------------------------------------------------------------
 LS_Level_Order:
 		dc.w     0	; AIZ act 1
@@ -10704,9 +10750,12 @@ SpecialStage:
 		clearRAM	Object_RAM,(Kos_decomp_buffer-Object_RAM)
 		clearRAM	Oscillating_table,(AIZ_vine_angle-Oscillating_table)
 		clearRAM	Stat_table,(Pos_table-Stat_table)
+	if gameRevision<=REV_0612 ; code was added 0618 onwards
+	else
 		moveq	#0,d0
 		move.l	d0,(LRZ_rocks_addr_front).w
 		move.l	d0,(LRZ_rocks_addr_back).w
+	endif
 		jsr	(Init_SpriteTable).l
 		clr.w	(DMA_queue).w
 		move.l	#DMA_queue,(DMA_queue_slot).w
@@ -17773,7 +17822,11 @@ UpdateHUD:
 		lea	(VDP_data_port).l,a6
 		tst.w	(Competition_mode).w
 		bne.w	loc_DE7E
+	if gameRevision<=REV_0612
+		tst.w	(Debug_mode_flag).w
+	else	; 0618 onwards
 		tst.w	(Debug_placement_mode).w
+	endif
 		bne.w	loc_DDF4
 		tst.b	(Update_HUD_score).w
 		beq.s	loc_DD36
@@ -78079,10 +78132,13 @@ loc_3A31C:
 		blo.s	loc_3A3B4
 
 loc_3A344:
+	if gameRevision<=REV_0612 ; code was added 0618 onwards
+	else
 		bclr	#Status_Roll,status(a1)
 		move.b	default_y_radius(a1),y_radius(a1)
 		move.b	default_x_radius(a1),x_radius(a1)
 		move.w	#1,anim(a1)
+	endif
 		move.b	#0,object_control(a1)
 		bclr	#Status_OnObj,status(a1)
 		bclr	d6,status(a0)
@@ -78156,7 +78212,10 @@ loc_3A426:
 		sub.w	d1,d2
 		move.w	d2,y_pos(a1)
 		moveq	#0,d0
+	if gameRevision<=REV_0612 ; line was added 0618 onwards
+	else
 		move.b	d0,anim(a1)
+	endif
 		move.b	mapping_frame(a1),d0
 		move.l	a2,-(sp)
 		jsr	(Perform_Player_DPLC).l
@@ -78231,7 +78290,10 @@ loc_3A52E:
 		divu.w	#$B,d0
 		move.b	RawAni_3A548(pc,d0.w),mapping_frame(a1)
 		moveq	#0,d0
+	if gameRevision<=REV_0612 ; line was added 0618 onwards
+	else
 		move.b	d0,anim(a1)
+	endif
 		move.b	mapping_frame(a1),d0
 		jmp	(Perform_Player_DPLC).l
 ; End of function sub_3A270
@@ -100331,7 +100393,10 @@ sub_4C8E4:
 		clearRAM	Player_1,(Kos_decomp_buffer-Player_1)
 		jsr	(Init_SpriteTable).l
 		clearRAM	Normal_palette,(Stack_contents-Normal_palette)
+	if gameRevision<=REV_0612 ; line was added 0618 onwards
+	else
 		clr.w	(Current_zone_and_act).w
+	endif
 		clr.w	(DMA_queue).w
 		move.l	#DMA_queue,(DMA_queue_slot).w
 		rts
@@ -122959,9 +123024,12 @@ ContinueScreen:
 		clr.b	(Super_Sonic_Knux_flag).w
 	endif
 		clearRAM	Player_1,(Kos_decomp_buffer-Player_1)
+	if gameRevision<=REV_0612 ; code was added 0618 onwards
+	else
 		moveq	#0,d0
 		move.l	d0,(LRZ_rocks_addr_front).w
 		move.l	d0,(LRZ_rocks_addr_back).w
+	endif
 		jsr	(Init_SpriteTable).l
 		move.w	#(11*60)-1,(Demo_timer).w
 		lea	(Pal_ContinueScreen).l,a1
@@ -141838,8 +141906,13 @@ byte_6B948:
 		dc.b    0
 		dc.b    0
 		dc.b    6
+	if gameRevision<=REV_0612
+		dc.b -$43
+		dc.b -$15
+	else	; 0618 onwards
 		dc.b -$42
 		dc.b  $19
+	endif
 		even
 off_6B954:
 		dc.l byte_6BE19
@@ -165143,9 +165216,12 @@ loc_7BCB0:
 		lea	(Player_1).w,a1
 		move.b	#$83,object_control(a1)
 		clr.b	mapping_frame(a1)
+	if gameRevision<=REV_0612 ; code was added 0618 onwards
+	else
 		bclr	#Status_OnObj,status(a1)
 		clr.b	jumping(a1)
 		clr.b	spin_dash_flag(a1)
+	endif
 		st	(SRAM_mask_interrupts_flag).w
 		jmp	(SaveGame).l
 ; ---------------------------------------------------------------------------
@@ -185169,7 +185245,7 @@ loc_887CA:
 ; ---------------------------------------------------------------------------
 
 loc_887DA:
-	if gameRevision<=REV_0618 ; routine only exists from 0619 onwards
+	if gameRevision<=REV_0618 ; routine was added 0619 onwards
 	else
 		move.w	(Camera_X_pos).w,d0
 		addq.w	#1,d0
@@ -201265,7 +201341,11 @@ S2K_Sprite_Lists:
 		dc.l S2KSprite_MCZ1		; 22
 		dc.l S2KSprite_MCZ2		; 23
 		dc.l $33F06E	;byte_33F06E	; 24
-		dc.l $33F74C	;byte_33F74C	; 25
+	if gameRevision<=REV_0612
+		dc.l $33F728			; 25 (0612)
+	else	; 0618 onwards
+		dc.l $33F74C	;byte_33F74C	; 25 (0618, 0619, Final)
+	endif
 		dc.l S2KSprite_CPZ1		; 26
 		dc.l S2KSprite_CPZ2		; 27
 		dc.l $2EB230	;byte_2EB230	; 28
@@ -201300,7 +201380,11 @@ S2KSprite_HTZ1:
 		binclude "Levels/Misc/S2K Object Pos/HTZ_1.bin"
 		even
 S2KSprite_HTZ2:
+	if gameRevision<=REV_0612
+		binclude "Levels/Misc/S2K Object Pos/HTZ_2 (0612).bin"
+	else	; 0618 onwards
 		binclude "Levels/Misc/S2K Object Pos/HTZ_2.bin"
+	endif
 		even
 S2KSprite_OOZ1:
 		binclude "Levels/Misc/S2K Object Pos/OOZ_1.bin"
@@ -201318,10 +201402,18 @@ S2KSprite_CPZ1:
 		binclude "Levels/Misc/S2K Object Pos/CPZ_1.bin"
 		even
 S2KSprite_CPZ2:
+	if gameRevision<=REV_0612
+		binclude "Levels/Misc/S2K Object Pos/CPZ_2 (0612).bin"
+	else	; 0618 onwards
 		binclude "Levels/Misc/S2K Object Pos/CPZ_2.bin"
+	endif
 		even
 S2KSprite_ARZ1:
+	if gameRevision<=REV_0612
+		binclude "Levels/Misc/S2K Object Pos/ARZ_1 (0612).bin"
+	else	; 0618 onwards
 		binclude "Levels/Misc/S2K Object Pos/ARZ_1.bin"
+	endif
 		even
 S2KSprite_ARZ2:
 		binclude "Levels/Misc/S2K Object Pos/ARZ_2.bin"
@@ -202831,7 +202923,11 @@ CNZ1_Sprites:
 		binclude "Levels/CNZ/Object Pos/1.bin"
 		even
 CNZ2_Sprites:
+	if gameRevision<=REV_0612
+		binclude "Levels/CNZ/Object Pos/2-0612.bin"
+	else	; 0618 onwards
 		binclude "Levels/CNZ/Object Pos/2.bin"
+	endif
 		even
 CNZ1_Rings:
 		binclude "Levels/CNZ/Ring Pos/1.bin"
@@ -203001,7 +203097,11 @@ LBZ1_Sprites:
 		binclude "Levels/LBZ/Object Pos/1.bin"
 		even
 LBZ2_Sprites:
+	if gameRevision<=REV_0612
+		binclude "Levels/LBZ/Object Pos/2-0612.bin"
+	else	; 0618 onwards
 		binclude "Levels/LBZ/Object Pos/2.bin"
+	endif
 		even
 LBZ1_Rings:
 		binclude "Levels/LBZ/Ring Pos/1.bin"
@@ -203406,10 +203506,18 @@ AutoTunnel_14:
 SpriteTerminat9:
 		dc.w $FFFF, 0, 0
 MHZ1_Sprites:
+	if gameRevision<=REV_0612
+		binclude "Levels/MHZ/Object Pos/1-0612.bin"
+	else	; 0618 onwards
 		binclude "Levels/MHZ/Object Pos/1.bin"
+	endif
 		even
 MHZ2_Sprites:
+	if gameRevision<=REV_0612
+		binclude "Levels/MHZ/Object Pos/2-0612.bin"
+	else	; 0618 onwards
 		binclude "Levels/MHZ/Object Pos/2.bin"
+	endif
 		even
 MHZ1_Rings:
 		binclude "Levels/MHZ/Ring Pos/1.bin"
@@ -203420,16 +203528,28 @@ MHZ2_Rings:
 SpriteTerminatA:
 		dc.w $FFFF, 0, 0
 SOZ1_Sprites:
+	if gameRevision<=REV_0612
+		binclude "Levels/SOZ/Object Pos/1-0612.bin"
+	else	; 0618 onwards
 		binclude "Levels/SOZ/Object Pos/1.bin"
+	endif
 		even
 SOZ2_Sprites:
+	if gameRevision<=REV_0612
+		binclude "Levels/SOZ/Object Pos/2-0612.bin"
+	else	; 0618 onwards
 		binclude "Levels/SOZ/Object Pos/2.bin"
+	endif
 		even
 SOZ1_Rings:
 		binclude "Levels/SOZ/Ring Pos/1.bin"
 		even
 SOZ2_Rings:
+	if gameRevision<=REV_0612
+		binclude "Levels/SOZ/Ring Pos/2-0612.bin"
+	else	; 0618 onwards
 		binclude "Levels/SOZ/Ring Pos/2.bin"
+	endif
 		even
 word_1F6C70:
 		dc.w   $A68, $13A0
@@ -203575,7 +203695,11 @@ AutoTunnel_19:
 SpriteTerminatB:
 		dc.w $FFFF, 0, 0
 LRZ1_Sprites:
+	if gameRevision<=REV_0612
+		binclude "Levels/LRZ/Object Pos/1-0612.bin"
+	else	; 0618 onwards
 		binclude "Levels/LRZ/Object Pos/1.bin"
+	endif
 		even
 LRZ2_Sprites:
 		binclude "Levels/LRZ/Object Pos/2.bin"
@@ -203603,7 +203727,11 @@ SSZ2_Rings:
 SpriteTerminatD:
 		dc.w $FFFF, 0, 0
 DEZ1_Sprites:
+	if gameRevision<=REV_0612
+		binclude "Levels/DEZ/Object Pos/1-0612.bin"
+	else	; 0618 onwards
 		binclude "Levels/DEZ/Object Pos/1.bin"
+	endif
 		even
 DEZ2_Sprites:
 		binclude "Levels/DEZ/Object Pos/2.bin"
@@ -203882,7 +204010,11 @@ SSLayoutData1_Kos:
 		binclude "General/Special Stage/Layout/SK Set 1.kos"
 		even
 SSLayoutData2_Kos:
+	if gameRevision<=REV_0612
+		binclude "General/Special Stage/Layout/SK Set 2-0612.kos"
+	else	; 0618 onwards
 		binclude "General/Special Stage/Layout/SK Set 2.kos"
+	endif
 		even
 
 	; AS would automatically strip this padding if we didn't specifically declare one byte at the end
