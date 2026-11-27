@@ -45,8 +45,9 @@ Size_of_Snd_driver2_guess = $690
 Size_of_Snd_Bank1 = $3EFC
 ; This particular bank has its contents aligned to the end
 
-REV_0619	= 0	; June 19, 1994 prototype
-REV_FINAL	= 1	; Final
+REV_0618	= 0	; June 18, 1994 prototype
+REV_0619	= 1	; June 19, 1994 prototype
+REV_FINAL	= 2	; Final
 gameRevision	= REV_FINAL
 ; ---------------------------------------------------------------------------
 
@@ -57,7 +58,7 @@ StartOfROM:
 
 Vectors:
 	if gameRevision<=REV_0619
-		dc.l	$1000000	; Initial stack (0619)
+		dc.l	$1000000	; Initial stack (0618, 0619)
 	else
 		dc.l	0		; Initial stack (Final)
 	endif
@@ -121,7 +122,7 @@ Vectors:
 		dc.l	ErrorTrap	; Reserved/unused
 		dc.l	ErrorTrap	; Reserved/unused
 	if gameRevision<=REV_0619
-		dc.l	ErrorTrap+$FF000000	; Reserved/unused (0619)
+		dc.l	ErrorTrap+$FF000000	; Reserved/unused (0618, 0619)
 	else
 		dc.l	ErrorTrap	; Reserved/unused (Final)
 	endif
@@ -133,7 +134,8 @@ Copyright:	dc.b "(C)SEGA 1994.JUN"
 Domestic_Name:	dc.b "SONIC & KNUCKLES                                "
 Overseas_Name:	dc.b "SONIC & KNUCKLES                                "
 Serial_Number:	dc.b "GM MK-1563 -00"
-Checksum:	dc.w $DFB3
+Checksum:	
+		dc.w 0	; compiled automatically
 Input:		dc.b "J               "
 ROMStartLoc:	dc.l StartOfROM
 ROMEndLoc:	dc.l EndOfROM-1
@@ -185167,6 +185169,8 @@ loc_887CA:
 ; ---------------------------------------------------------------------------
 
 loc_887DA:
+	if gameRevision<=REV_0618 ; routine only exists from 0619 onwards
+	else
 		move.w	(Camera_X_pos).w,d0
 		addq.w	#1,d0
 		move.w	d0,(Camera_X_pos).w
@@ -185174,6 +185178,7 @@ loc_887DA:
 		cmpi.w	#$2E00,d0
 		blo.w	locret_884D0
 		jmp	(Delete_Current_Sprite).l
+	endif
 ; ---------------------------------------------------------------------------
 
 loc_887F6:
@@ -185440,11 +185445,14 @@ loc_88AB4:
 		move.l	#Wait_FadeToLevelMusic,(a0)
 		clr.w	(Screen_shake_flag).w
 		move.l	#loc_887CA,$34(a0)
+	if gameRevision<=REV_0618 ; routine only exists from 0619 onwards
+	else
 		jsr	(AllocateObject).l
 		bne.s	loc_88AD4
 		move.l	#loc_887DA,(a1)
 
 loc_88AD4:
+	endif
 		lea	(Child6_CreateBossExplosion).l,a2
 		jsr	(CreateChild1_Normal).l
 		jmp	BossDefeated_StopTimer(pc)
@@ -192043,7 +192051,11 @@ loc_8C88C:
 ; ---------------------------------------------------------------------------
 
 loc_8C8A8:
-		jmp	(Obj_Wait).l
+	if gameRevision<=REV_0618
+		jmp	Obj_Wait(pc) ; (0618)
+	else
+		jmp	(Obj_Wait).l ; (0619, Final)
+	endif
 ; ---------------------------------------------------------------------------
 
 loc_8C8AE:
