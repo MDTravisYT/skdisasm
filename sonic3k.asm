@@ -45,10 +45,11 @@ Size_of_Snd_driver2_guess = $690
 Size_of_Snd_Bank1 = $3EFC
 ; This particular bank has its contents aligned to the end
 
-REV_0612	= 0	; June 12, 1994 prototype
-REV_0618	= 1	; June 18, 1994 prototype
-REV_0619	= 2	; June 19, 1994 prototype
-REV_FINAL	= 3	; Final
+REV_0610	= 0	; June 10, 1994 prototype
+REV_0612	= 1	; June 12, 1994 prototype
+REV_0618	= 2	; June 18, 1994 prototype
+REV_0619	= 3	; June 19, 1994 prototype
+REV_FINAL	= 4	; Final
 gameRevision	= REV_FINAL
 ; ---------------------------------------------------------------------------
 
@@ -345,17 +346,50 @@ Test_LockOn:
 		move.w	#$4EF9,(H_int_jump).w
 		move.l	#HInt,(H_int_addr).w
 
--
+.waitDMA:
 		move.w	(VDP_control_port).l,d1
 		btst	#1,d1
-		bne.s	-	; wait till a DMA is completed
+		bne.s	.waitDMA	; wait till a DMA is completed
+	if gameRevision<=REV_0610	; code was moved to Test_Checksum from 0612 onwards
+		btst	#6,(HW_Expansion_Control).l
+		beq.s	+
+		cmpi.l	#Ref_Checksum_String,(Checksum_string).w
+		beq.w	.Test_Checksum_Done
+
++
+		movea.l	#ErrorTrap,a0
+		movea.l	#ROMEndLoc,a1
+		move.l	(a1),d0
+		moveq	#0,d1
+		add.w	(a0)+,d1
+		cmp.l	a0,d0
+		nop
+		nop
+		movea.l	#Checksum,a1
+		cmp.w	(a1),d1
+		nop
+		nop
+		lea	(System_stack).w,a6
+		moveq	#0,d7
+		move.w	#$7B,d6
+
+-
+		move.l	d7,(a6)+
+		dbf	d6,-	; clear RAM from $FFFE00 to $FFFFEF
+		move.b	(HW_Version).l,d0
+		andi.b	#$C0,d0
+		move.b	d0,(Graphics_flags).w
+		move.l	#Ref_Checksum_String,(Checksum_string).w
+.Test_Checksum_Done:
+	else
+	endif
 		lea	(RAM_start&$FFFFFF).l,a6
 		moveq	#0,d7
 		move.w	#bytesToLcnt(CrossResetRAM-RAM_start),d6
 
--
+.clearRAMloop:
 		move.l	d7,(a6)+
-		dbf	d6,-
+		dbf	d6,.clearRAMloop
 
 	if Sonic3_Complete
 		moveq	#0,d1
@@ -366,7 +400,11 @@ Test_LockOn:
 		move.b	#0,(SRAM_access_flag).l		; disable SRAM access
 	endif
 		lea	(SegaHeadersText).l,a1
+	if gameRevision<=REV_0610
+		moveq	#1,d1	; test for both MEGA DRIVE and GENESIS
+	else	; 0612 onwards
 		moveq	#1,d4	; test for both MEGA DRIVE and GENESIS
+	endif
 
 Test_SystemString:
 		lea	(LockonHeader).l,a0
@@ -383,7 +421,11 @@ Test_SystemString:
 		dbf	d2,.compareChars
 		tst.b	d3
 		beq.s	DetermineWhichGame
+	if gameRevision<=REV_0610
+		dbf	d1,Test_SystemString
+	else	; 0612 onwards
 		dbf	d4,Test_SystemString
+	endif
 	if gameRevision<=REV_0612 ; line only exists from 0618 onwards
 	else
 		moveq	#-1,d1
@@ -393,6 +435,10 @@ Test_SystemString:
 		bne.w	SonicAndKnucklesStartup
 
 DetermineWhichGame:
+	if gameRevision<=REV_0610 ; line was removed from 0612 onwards
+		move.b	d1,(Blue_spheres_header_flag).w
+	else
+	endif
 		lea	(LockonSerialsText).l,a1
 		moveq	#3,d1	; 3 Sonic 2 headers, 1 Sonic 3 header
 
@@ -432,14 +478,21 @@ SegaHeadersText:
 ; ---------------------------------------------------------------------------
 
 BlueSpheresStartup:
+	if gameRevision<=REV_0610 ; code was added from 0612 onwards
+	else
 		bsr.s	Test_Checksum
 		move.b	d4,(Blue_spheres_header_flag).w
+	endif
 		bsr.w	Init_VDP
 		bsr.w	SndDrvInit
 		bsr.w	Init_Controllers
 		move.b	#0,(Blue_spheres_menu_flag).w
 		move.b	#GameMode_BlueSpheresTitle,(Game_mode).w
+	if gameRevision<=REV_0610
+		bra.s	GameLoop
+	else	; 0612 onwards
 		bra.w	GameLoop
+	endif
 	endif
 
 ; ---------------------------------------------------------------------------
@@ -450,7 +503,8 @@ BlueSpheresStartup:
 
 ; =============== S U B R O U T I N E =======================================
 
-
+	if gameRevision<=REV_0610 ; code was added from 0612 onwards
+	else
 Test_Checksum:
 		btst	#6,(HW_Expansion_Control).l
 		beq.s	+
@@ -492,12 +546,16 @@ ChecksumLoop:
 
 Test_Checksum_Done:
 		rts
+	endif
 ; End of function Test_Checksum
 
 ; ---------------------------------------------------------------------------
 
 SonicAndKnucklesStartup:
+	if gameRevision<=REV_0610 ; line was added from 0612 onwards
+	else
 		bsr.s	Test_Checksum
+	endif
 		move.w	d1,(SK_alone_flag).w
 		bsr.w	DetectPAL
 		bsr.w	Init_VDP
@@ -5638,9 +5696,12 @@ loc_3FF0:
 		moveq	#1,d0
 		bsr.w	TitleSonic_LoadFrame
 		move.w	#15*60,(Demo_timer).w		; Set to wait 15 seconds (900 frames in NTSC)
+	if gameRevision<=REV_0610 ; code was added from 0612 onwards
+	else
 		btst	#6,(Graphics_flags).w
 		beq.s	loc_4040
 		move.w	#15*50,(Demo_timer).w		; Set to wait 15 seconds (750 frames in PAL)
+	endif
 
 loc_4040:
 		lea	(ArtKos_S3TitleSonic8).l,a1
@@ -6570,18 +6631,26 @@ loc_51C2:
 loc_51DA:
 		move.l	(a0)+,(a1)+		; Load Sega palette into the first F colors of pal line 1
 		dbf	d0,loc_51DA
+	if gameRevision<=REV_0610
+		move.w	#4*60,(Demo_timer).w	; Set vsync timer to 4 seconds (240 frames NTSC)
+	else	; 0612 onwards
 		move.w	#3*60,(Demo_timer).w	; Set vsync timer to 3 seconds (180 frames NTSC)
 		btst	#6,(Graphics_flags).w
 		beq.s	loc_51F4
 		move.w	#3*50,(Demo_timer).w	; Set vsync timer to 3 seconds (150 frames PAL)
-
 loc_51F4:
+	endif
+
 		move.w	(VDP_reg_1_command).w,d0
 		ori.b	#$40,d0
 		move.w	d0,(VDP_control_port).l		; Turn the display on
 		bsr.w	Pal_FadeFromBlack		; Fade to Sega screen
 		moveq	#signextendB(cmd_SEGA),d0			; SEGA sound
 		bsr.w	Play_Music
+	if gameRevision<=REV_0610 ; line was removed from 0612 onwards
+		move.w	#3*60,(Demo_timer).w	; Set vsync timer to 3 seconds (180 frames NTSC)
+	else
+	endif
 
 loc_520C:
 		move.b	#VInt_ID_14,(V_int_routine).w
@@ -6618,9 +6687,12 @@ loc_524C:
 		bsr.w	Play_Music			; Play the title screen music
 		move.b	#3,(Life_count).w
 		move.w	#18*60,(Demo_timer).w	; 18 second delay (1080 frames NTSC)
+	if gameRevision<=REV_0610 ; code was added from 0612 onwards
+	else
 		btst	#6,(Graphics_flags).w
 		beq.s	loc_52A6
 		move.w	#18*50,(Demo_timer).w	; 18 second delay (900 frames PAL)
+	endif
 
 loc_52A6:
 		move.b	#VInt_ID_1A,(V_int_routine).w
@@ -7738,9 +7810,12 @@ loc_60B4:
 		cmpi.w	#2,(Player_mode).w
 		bne.s	loc_60DA
 		moveq	#PLCID_07,d0
+	if gameRevision<=REV_0610 ; code was added from 0612 onwards
+	else
 		tst.b	(Graphics_flags).w
 		bmi.s	loc_60DA
 		moveq	#PLCID_52,d0
+	endif
 
 loc_60DA:
 		bsr.w	Load_PLC
@@ -103390,10 +103465,13 @@ Draw_BG:
 		jsr	Draw_TileRow2(pc)
 		movem.l	(sp)+,d5/a4/a6
 		move.w	(Camera_Y_pos_BG_rounded).w,d6
+	if gameRevision<=REV_0610 ; code was added from 0612 onwards
+	else
 		tst.w	(Camera_Y_pos_BG_copy).w
 		bpl.s	Draw_BGNoVert
 		move.w	(Camera_Y_pos_BG_copy).w,d6
 		andi.w	#$FFF0,d6
+	endif
 
 Draw_BGNoVert:
 		move.w	d6,d1
@@ -119826,8 +119904,11 @@ loc_59DCA:
 sub_59DDE:
 		tst.b	(End_of_level_flag).w
 		bne.s	loc_59DF2
+	if gameRevision<=REV_0610 ; code was added from 0612 onwards
+	else
 		tst.b	(_unkFACD).w
 		bne.s	loc_59DF2
+	endif
 		cmpi.w	#8,(Events_routine_fg).w
 		bhs.s	loc_59DF8
 
@@ -122171,383 +122252,518 @@ CreditsText_ScrollSpeed:
 		dc.w            $F5,            $F5,            $FD	; Sonic
 		dc.w            $F5,            $F5,            $FB	; Tails
 		dc.w            $F2,            $E2,            $E2	; Knuckles
+		
+CredsTxt	macro	y,x,str
+	dc.b	y,x
+	dc.b	str,0
+	endm
+		
 CreditsText_Part1_SK:
-		dc.w byte_5B72E-CreditsText_Part1_SK
-		dc.w byte_5B744-CreditsText_Part1_SK
-		dc.w byte_5B756-CreditsText_Part1_SK
-		dc.w byte_5B76A-CreditsText_Part1_SK
-		dc.w byte_5B77C-CreditsText_Part1_SK
-		dc.w byte_5B78E-CreditsText_Part1_SK
-		dc.w byte_5B7A0-CreditsText_Part1_SK
-		dc.w byte_5B7AC-CreditsText_Part1_SK
-		dc.w byte_5B7B8-CreditsText_Part1_SK
-		dc.w byte_5B7C4-CreditsText_Part1_SK
-		dc.w byte_5B7D8-CreditsText_Part1_SK
-		dc.w byte_5B7EE-CreditsText_Part1_SK
-		dc.w byte_5B802-CreditsText_Part1_SK
-		dc.w byte_5B81A-CreditsText_Part1_SK
-		dc.w byte_5B82E-CreditsText_Part1_SK
-		dc.w byte_5B840-CreditsText_Part1_SK
-		dc.w byte_5B852-CreditsText_Part1_SK
-		dc.w byte_5B85E-CreditsText_Part1_SK
-		dc.w byte_5B874-CreditsText_Part1_SK
-		dc.w byte_5B886-CreditsText_Part1_SK
-		dc.w byte_5B89A-CreditsText_Part1_SK
-		dc.w byte_5B8B0-CreditsText_Part1_SK
-		dc.w byte_5B8C6-CreditsText_Part1_SK
-		dc.w byte_5B8D4-CreditsText_Part1_SK
-		dc.w byte_5B8E4-CreditsText_Part1_SK
-		dc.w byte_5B8F4-CreditsText_Part1_SK
-		dc.w byte_5B908-CreditsText_Part1_SK
-		dc.w byte_5B918-CreditsText_Part1_SK
-		dc.w byte_5B928-CreditsText_Part1_SK
-		dc.w byte_5B938-CreditsText_Part1_SK
-		dc.w byte_5B948-CreditsText_Part1_SK
-		dc.w byte_5B958-CreditsText_Part1_SK
-		dc.w byte_5B96E-CreditsText_Part1_SK
-		dc.w byte_5B982-CreditsText_Part1_SK
-		dc.w byte_5B992-CreditsText_Part1_SK
+		dc.w CredsSK_Executive-CreditsText_Part1_SK
+		dc.w CredsSK_Nakayama-CreditsText_Part1_SK
+		dc.w CredsSK_Managers-CreditsText_Part1_SK
+		dc.w CredsSK_Suzuki-CreditsText_Part1_SK
+		dc.w CredsSK_Toyoda-CreditsText_Part1_SK
+		dc.w CredsSK_Yoshii-CreditsText_Part1_SK
+		dc.w CredsSK_Producer-CreditsText_Part1_SK
+		dc.w CredsSK_Naka-CreditsText_Part1_SK
+		dc.w CredsSK_Director-CreditsText_Part1_SK
+		dc.w CredsSK_Yasuhara-CreditsText_Part1_SK
+		dc.w CredsSK_LeadGame-CreditsText_Part1_SK
+		dc.w CredsSK_Yasuhara2-CreditsText_Part1_SK
+		dc.w CredsSK_SeniorGame-CreditsText_Part1_SK
+		dc.w CredsSK_Yoshida-CreditsText_Part1_SK
+		dc.w CredsSK_Iizuka-CreditsText_Part1_SK
+		dc.w CredsSK_LeadProgram-CreditsText_Part1_SK
+		dc.w CredsSK_Naka2-CreditsText_Part1_SK
+		dc.w CredsSK_SeniorProgram-CreditsText_Part1_SK
+		dc.w CredsSK_Hamano-CreditsText_Part1_SK
+		dc.w CredsSK_Yamamoto-CreditsText_Part1_SK
+		dc.w CredsSK_Character-CreditsText_Part1_SK
+		dc.w CredsSK_Yuda-CreditsText_Part1_SK
+		dc.w CredsSK_CG-CreditsText_Part1_SK
+		dc.w CredsSK_Akoi-CreditsText_Part1_SK
+	if gameRevision<=REV_0610 ; strings were removed from 0612 onwards
+		dc.w CredsSK_Animator-CreditsText_Part1_SK
+		dc.w CredsSK_Yuda2-CreditsText_Part1_SK
+	else
+	endif
+		dc.w CredsSK_Enemy-CreditsText_Part1_SK
+		dc.w CredsSK_Yokokawa-CreditsText_Part1_SK
+		dc.w CredsSK_Scene-CreditsText_Part1_SK
+		dc.w CredsSK_Akoi2-CreditsText_Part1_SK
+		dc.w CredsSK_Yoshida2-CreditsText_Part1_SK
+		dc.w CredsSK_Akoi3-CreditsText_Part1_SK
+		dc.w CredsSK_Okada-CreditsText_Part1_SK
+		dc.w CredsSK_Yuda3-CreditsText_Part1_SK
+		dc.w CredsSK_Yokokawa2-CreditsText_Part1_SK
+	if gameRevision<=REV_0610 ; strings were added from 0612 onwards
+	else
+		dc.w CredsSK_Art-CreditsText_Part1_SK
+		dc.w CredsSK_Osashi-CreditsText_Part1_SK
+	endif
 		dc.w byte_5B9A2-CreditsText_Part1_SK
-byte_5B72E:	dc.b $F
-		dc.b 7
-		dc.b "EXECUTIVE PRODUCER",0
+CredsSK_Executive:
+		CredsTxt	$F,7,"EXECUTIVE PRODUCER"
 		even
-byte_5B744:	dc.b $11
-		dc.b $E
-		dc.b "HAYAO NAKAYAMA",0
+CredsSK_Nakayama:
+		CredsTxt	$11,$E,"HAYAO NAKAYAMA"
 		even
-byte_5B756:	dc.b $21
-		dc.b $B
-		dc.b "PROJECT MANAGERS",0
+CredsSK_Managers:
+		CredsTxt	$21,$B,"PROJECT MANAGERS"
 		even
-byte_5B76A:	dc.b $23
-		dc.b $10
-		dc.b "HISASHI SUZUKI",0
+CredsSK_Suzuki:
+		CredsTxt	$23,$10,"HISASHI SUZUKI"
 		even
-byte_5B77C:	dc.b $24
-		dc.b $E
-		dc.b "SHINOBU TOYODA",0
+CredsSK_Toyoda:
+		CredsTxt	$24,$E,"SHINOBU TOYODA"
 		even
-byte_5B78E:	dc.b $25
-		dc.b $E
-		dc.b "MASAHARU YOSHII",0
+CredsSK_Yoshii:
+		CredsTxt	$25,$E,"MASAHARU YOSHII"
 		even
-byte_5B7A0:	dc.b $35
-		dc.b $19
-		dc.b "PRODUCER",0
+CredsSK_Producer:
+		CredsTxt	$35,$19,"PRODUCER"
 		even
-byte_5B7AC:	dc.b $37
-		dc.b $18
-		dc.b "YUJI NAKA",0
+CredsSK_Naka:
+		CredsTxt	$37,$18,"YUJI NAKA"
 		even
-byte_5B7B8:	dc.b $47
-		dc.b $1B
-		dc.b "DIRECTOR",0
+CredsSK_Director:
+		CredsTxt	$47,$1B,"DIRECTOR"
 		even
-byte_5B7C4:	dc.b $49
-		dc.b 8
-		dc.b "HIROKAZU YASUHARA",0
+CredsSK_Yasuhara:
+		CredsTxt	$49,8,"HIROKAZU YASUHARA"
 		even
-byte_5B7D8:	dc.b $59
-		dc.b 9
-		dc.b "LEAD GAME DESIGNER",0
+CredsSK_LeadGame:
+		CredsTxt	$59,9,"LEAD GAME DESIGNER"
 		even
-byte_5B7EE:	dc.b $5B
-		dc.b 8
-		dc.b "HIROKAZU YASUHARA",0
+CredsSK_Yasuhara2:
+		CredsTxt	$5B,8,"HIROKAZU YASUHARA"
 		even
-byte_5B802:	dc.b $6B
-		dc.b 3
-		dc.b "SENIOR GAME DESIGNERS",0
+CredsSK_SeniorGame:
+		CredsTxt	$6B,3,"SENIOR GAME DESIGNERS"
 		even
-byte_5B81A:	dc.b $6D
-		dc.b $A
-		dc.b "HISAYOSHI YOSHIDA",0
+CredsSK_Yoshida:
+		CredsTxt	$6D,$A,"HISAYOSHI YOSHIDA"
 		even
-byte_5B82E:	dc.b $6E
-		dc.b $10
-		dc.b "TAKASHI IIZUKA",0
+CredsSK_Iizuka:
+		CredsTxt	$6E,$10,"TAKASHI IIZUKA"
 		even
-byte_5B840:	dc.b $7E
-		dc.b $B
-		dc.b "LEAD PROGRAMMER",0
+CredsSK_LeadProgram:
+		CredsTxt	$7E,$B,"LEAD PROGRAMMER"
 		even
-byte_5B852:	dc.b $80
-		dc.b $18
-		dc.b "YUJI NAKA",0
+CredsSK_Naka2:
+		CredsTxt	$80,$18,"YUJI NAKA"
 		even
-byte_5B85E:	dc.b $90
-		dc.b 7
-		dc.b "SENIOR PROGRAMMERS",0
+CredsSK_SeniorProgram:
+		CredsTxt	$90,7,"SENIOR PROGRAMMERS"
 		even
-byte_5B874:	dc.b $92
-		dc.b $C
-		dc.b "TAKAHIRO HAMANO",0
+CredsSK_Hamano:
+		CredsTxt	$92,$C,"TAKAHIRO HAMANO"
 		even
-byte_5B886:	dc.b $93
-		dc.b 8
-		dc.b "MASANOBU YAMAMOTO",0
+CredsSK_Yamamoto:
+		CredsTxt	$93,8,"MASANOBU YAMAMOTO"
 		even
-byte_5B89A:	dc.b $A3
-		dc.b 7
-		dc.b "CHARACTER DESIGNER",0
+CredsSK_Character:
+		CredsTxt	$A3,7,"CHARACTER DESIGNER"
 		even
-byte_5B8B0:	dc.b $A5
-		dc.b 6
-		dc.b "TAKASHI THOMAS YUDA",0
+CredsSK_Yuda:
+		CredsTxt	$A5,6,"TAKASHI THOMAS YUDA"
 		even
-byte_5B8C6:	dc.b $B5
-		dc.b $17
-		dc.b "C.G. ARTIST",0
+CredsSK_CG:
+		CredsTxt	$B5,$17,"C.G. ARTIST"
 		even
-byte_5B8D4:	dc.b $B7
-		dc.b $12
-		dc.b "KUNITAKE AOKI",0
+CredsSK_Akoi:
+		CredsTxt	$B7,$12,"KUNITAKE AOKI"
 		even
-byte_5B8E4:	dc.b $C7
-		dc.b $13
-		dc.b "ENEMY ARTIST",0
+	if gameRevision<=REV_0610 ; strings were removed from 0612 onwards
+CredsSK_Animator:	CredsTxt	$C7,$1B,"ANIMATOR"
 		even
-byte_5B8F4:	dc.b $C9
-		dc.b $A
-		dc.b "SATOSHI YOKOKAWA",0
+CredsSK_Yuda2:	CredsTxt	$C9,6,"TAKASHI THOMAS YUDA"
 		even
-byte_5B908:	dc.b $D9
-		dc.b $11
-		dc.b "SCENE ARTISTS",0
+	else
+	endif
+CredsSK_Enemy:
+	if gameRevision<=REV_0610
+		CredsTxt	$D9,$13,"ENEMY ARTIST"
+	else	; 0612 onwards
+		CredsTxt	$C7,$13,"ENEMY ARTIST"
+	endif
 		even
-byte_5B918:	dc.b $DB
-		dc.b $12
-		dc.b "KUNITAKE AOKI",0
+CredsSK_Yokokawa:
+	if gameRevision<=REV_0610
+		CredsTxt	$DB,$A,"SATOSHI YOKOKAWA"
+	else	; 0612 onwards
+		CredsTxt	$C9,$A,"SATOSHI YOKOKAWA"
+	endif
 		even
-byte_5B928:	dc.b $DC
-		dc.b $14
-		dc.b "CHIE YOSHIDA",0
+CredsSK_Scene:
+	if gameRevision<=REV_0610
+		CredsTxt	$EB,$11,"SCENE ARTISTS"
+	else	; 0612 onwards
+		CredsTxt	$D9,$11,"SCENE ARTISTS"
+	endif
 		even
-byte_5B938:	dc.b $DD
-		dc.b $12
-		dc.b "TSUNEKO AOKI",0
+CredsSK_Akoi2:
+	if gameRevision<=REV_0610
+		CredsTxt	$ED,$12,"KUNITAKE AOKI"
+	else	; 0612 onwards
+		CredsTxt	$DB,$12,"KUNITAKE AOKI"
+	endif
 		even
-byte_5B948:	dc.b $DE
-		dc.b $10
-		dc.b "SHIGERU OKADA",0
+CredsSK_Yoshida2:
+	if gameRevision<=REV_0610
+		CredsTxt	$EE,$14,"CHIE YOSHIDA"
+	else	; 0612 onwards
+		CredsTxt	$DC,$14,"CHIE YOSHIDA"
+	endif
 		even
-byte_5B958:	dc.b $DF
-		dc.b 6
-		dc.b "TAKASHI THOMAS YUDA",0
+CredsSK_Akoi3:
+	if gameRevision<=REV_0610
+		CredsTxt	$EF,$12,"TSUNEKO AOKI"
+	else	; 0612 onwards
+		CredsTxt	$DD,$12,"TSUNEKO AOKI"
+	endif
 		even
-byte_5B96E:	dc.b $E0
-		dc.b $A
-		dc.b "SATOSHI YOKOKAWA",0
+CredsSK_Okada:
+	if gameRevision<=REV_0610
+		CredsTxt	$F0,$10,"SHIGERU OKADA"
+	else	; 0612 onwards
+		CredsTxt	$DE,$10,"SHIGERU OKADA"
+	endif
 		even
-byte_5B982:	dc.b $F0
-		dc.b $11
-		dc.b "ART ASSISTANT",0
+CredsSK_Yuda3:
+	if gameRevision<=REV_0610
+		CredsTxt	$F1,6,"TAKASHI THOMAS YUDA"
+	else	; 0612 onwards
+		CredsTxt	$DF,6,"TAKASHI THOMAS YUDA"
+	endif
 		even
-byte_5B992:	dc.b $F2
-		dc.b $12
-		dc.b "OSAMU OHASHI",0
+CredsSK_Yokokawa2:
+	if gameRevision<=REV_0610
+		CredsTxt	$F2,$A,"SATOSHI YOKOKAWA"
+	else	; 0612 onwards
+		CredsTxt	$E0,$A,"SATOSHI YOKOKAWA"
+	endif
 		even
+	if gameRevision<=REV_0610 ; strings were moved here from 0612 onwards
+	else
+CredsSK_Art:	CredsTxt	$F0,$11,"ART ASSISTANT"
+		even
+CredsSK_Osashi:	CredsTxt	$F2,$12,"OSAMU OHASHI"
+		even
+	endif
 byte_5B9A2:	dc.b $FF
 		dc.b $F8
 CreditsText_Part2_SK:
-		dc.w byte_5B9F6-CreditsText_Part2_SK
-		dc.w byte_5BA08-CreditsText_Part2_SK
-		dc.w byte_5BA1A-CreditsText_Part2_SK
-		dc.w byte_5BA2C-CreditsText_Part2_SK
-		dc.w byte_5BA32-CreditsText_Part2_SK
-		dc.w byte_5BA42-CreditsText_Part2_SK
-		dc.w byte_5BA4A-CreditsText_Part2_SK
-		dc.w byte_5BA5E-CreditsText_Part2_SK
-		dc.w byte_5BA70-CreditsText_Part2_SK
-		dc.w byte_5BA82-CreditsText_Part2_SK
-		dc.w byte_5BA94-CreditsText_Part2_SK
-		dc.w byte_5BAA2-CreditsText_Part2_SK
-		dc.w byte_5BABA-CreditsText_Part2_SK
-		dc.w byte_5BAD2-CreditsText_Part2_SK
-		dc.w byte_5BAE2-CreditsText_Part2_SK
-		dc.w byte_5BAF0-CreditsText_Part2_SK
-		dc.w byte_5BB02-CreditsText_Part2_SK
-		dc.w byte_5BB12-CreditsText_Part2_SK
-		dc.w byte_5BB2A-CreditsText_Part2_SK
-		dc.w byte_5BB3C-CreditsText_Part2_SK
-		dc.w byte_5BB4C-CreditsText_Part2_SK
-		dc.w byte_5BB62-CreditsText_Part2_SK
-		dc.w byte_5BB72-CreditsText_Part2_SK
-		dc.w byte_5BB88-CreditsText_Part2_SK
-		dc.w byte_5BB92-CreditsText_Part2_SK
-		dc.w byte_5BB9E-CreditsText_Part2_SK
-		dc.w byte_5BBAC-CreditsText_Part2_SK
-		dc.w byte_5BBBC-CreditsText_Part2_SK
-		dc.w byte_5BBD4-CreditsText_Part2_SK
-		dc.w byte_5BBE2-CreditsText_Part2_SK
-		dc.w byte_5BBF0-CreditsText_Part2_SK
-		dc.w byte_5BC04-CreditsText_Part2_SK
-		dc.w byte_5BC14-CreditsText_Part2_SK
-		dc.w byte_5BC26-CreditsText_Part2_SK
-		dc.w byte_5BC38-CreditsText_Part2_SK
-		dc.w byte_5BC48-CreditsText_Part2_SK
-		dc.w byte_5BC5C-CreditsText_Part2_SK
-		dc.w byte_5BC6A-CreditsText_Part2_SK
-		dc.w byte_5BC7A-CreditsText_Part2_SK
+	if gameRevision<=REV_0610 ; strings were removed from 0612 onwards
+		dc.w CredsSK_Art2-CreditsText_Part2_SK
+		dc.w CredsSK_Osashi2-CreditsText_Part2_SK
+	else
+	endif
+		dc.w CredsSK_Music-CreditsText_Part2_SK
+		dc.w CredsSK_Drossin-CreditsText_Part2_SK
+		dc.w CredsSK_SegaSound-CreditsText_Part2_SK
+		dc.w CredsSK_Bo-CreditsText_Part2_SK
+		dc.w CredsSK_Ogawa-CreditsText_Part2_SK
+		dc.w CredsSK_Milpo-CreditsText_Part2_SK
+		dc.w CredsSK_Setsumaru-CreditsText_Part2_SK
+		dc.w CredsSK_Maeda-CreditsText_Part2_SK
+		dc.w CredsSK_Sawada-CreditsText_Part2_SK
+		dc.w CredsSK_Nagao-CreditsText_Part2_SK
+		dc.w CredsSK_Senoue-CreditsText_Part2_SK
+		dc.w CredsSK_Manage-CreditsText_Part2_SK
+		dc.w CredsSK_Irimajiri-CreditsText_Part2_SK
+		dc.w CredsSK_Kalinske-CreditsText_Part2_SK
+		dc.w CredsSK_Rioux-CreditsText_Part2_SK
+		dc.w CredsSK_Product-CreditsText_Part2_SK
+		dc.w CredsSK_Kelly-CreditsText_Part2_SK
+		dc.w CredsSK_Coord-CreditsText_Part2_SK
+		dc.w CredsSK_Shigeta-CreditsText_Part2_SK
+		dc.w CredsSK_Takami-CreditsText_Part2_SK
+		dc.w CredsSK_Fornasier-CreditsText_Part2_SK
+		dc.w CredsSK_Hector-CreditsText_Part2_SK
+		dc.w CredsSK_Utsunomiya-CreditsText_Part2_SK
+	if gameRevision<=REV_0610 ; strings were added from 0612 onwards
+	else
+		dc.w CredsSK_Testers-CreditsText_Part2_SK
+		dc.w CredsSK_Kuo-CreditsText_Part2_SK
+		dc.w CredsSK_Greer-CreditsText_Part2_SK
+		dc.w CredsSK_Williams-CreditsText_Part2_SK
+	endif
+		dc.w CredsSK_SoundThanks-CreditsText_Part2_SK
+		dc.w CredsSK_Cube-CreditsText_Part2_SK
+		dc.w CredsSK_Opus-CreditsText_Part2_SK
+		dc.w CredsSK_Nakayama2-CreditsText_Part2_SK
+		dc.w CredsSK_Who-CreditsText_Part2_SK
+		dc.w CredsSK_Thanks-CreditsText_Part2_SK
+		dc.w CredsSK_Ishiwatari-CreditsText_Part2_SK
+		dc.w CredsSK_Kawamura-CreditsText_Part2_SK
+		dc.w CredsSK_Mccracken-CreditsText_Part2_SK
+		dc.w CredsSK_Makino-CreditsText_Part2_SK
+		dc.w CredsSK_Presented-CreditsText_Part2_SK
+		dc.w CredsSK_Sega-CreditsText_Part2_SK
 		dc.w byte_5BC82-CreditsText_Part2_SK
 		dc.w byte_5BC88-CreditsText_Part2_SK
-byte_5B9F6:	dc.b 2
-		dc.b $D
-		dc.b "MUSIC COMPOSERS",0
+	if gameRevision<=REV_0610 ; strings were moved above from 0612 onwards
+CredsSK_Art2:
+		CredsTxt	2,$11,"ART ASSISTANT"
 		even
-byte_5BA08:	dc.b 4
-		dc.b $E
-		dc.b "HOWARD DROSSIN",0
+CredsSK_Osashi2:
+		CredsTxt	4,$12,"OSAMU OHASHI"
 		even
-byte_5BA1A:	dc.b $14
-		dc.b $D
-		dc.b "SEGA SOUND TEAM",0
+	else
+	endif
+CredsSK_Music:
+	if gameRevision<=REV_0610
+		CredsTxt	$14,$D,"MUSIC COMPOSERS"
+	else	; 0612 onwards
+		CredsTxt	2,$D,"MUSIC COMPOSERS"
+	endif
 		even
-byte_5BA2C:	dc.b $16
-		dc.b $24
-		dc.b "BO",0
+CredsSK_Drossin:
+	if gameRevision<=REV_0610
+		CredsTxt	$16,$E,"HOWARD DROSSIN"
+	else	; 0612 onwards
+		CredsTxt	4,$E,"HOWARD DROSSIN"
+	endif
 		even
-byte_5BA32:	dc.b $17
-		dc.b $12
-		dc.b "SACHIO OGAWA",0
+CredsSK_SegaSound:
+	if gameRevision<=REV_0610
+		CredsTxt	$26,$D,"SEGA SOUND TEAM"
+	else	; 0612 onwards
+		CredsTxt	$14,$D,"SEGA SOUND TEAM"
+	endif
 		even
-byte_5BA42:	dc.b $18
-		dc.b $20
-		dc.b "MILPO",0
+CredsSK_Bo:
+	if gameRevision<=REV_0610
+		CredsTxt	$28,$24,"BO"
+	else	; 0612 onwards
+		CredsTxt	$16,$24,"BO"
+	endif
 		even
-byte_5BA4A:	dc.b $19
-		dc.b $A
-		dc.b "MASARU SETSUMARU",0
+CredsSK_Ogawa:
+	if gameRevision<=REV_0610
+		CredsTxt	$29,$12,"SACHIO OGAWA"
+	else	; 0612 onwards
+		CredsTxt	$17,$12,"SACHIO OGAWA"
+	endif
 		even
-byte_5BA5E:	dc.b $1A
-		dc.b $C
-		dc.b "TATSUYUKI MAEDA",0
+CredsSK_Milpo:
+	if gameRevision<=REV_0610
+		CredsTxt	$2A,$20,"MILPO"
+	else	; 0612 onwards
+		CredsTxt	$18,$20,"MILPO"
+	endif
 		even
-byte_5BA70:	dc.b $1B
-		dc.b $C
-		dc.b "TOMONORI SAWADA",0
+CredsSK_Setsumaru:
+	if gameRevision<=REV_0610
+		CredsTxt	$2B,$A,"MASARU SETSUMARU"
+	else	; 0612 onwards
+		CredsTxt	$19,$A,"MASARU SETSUMARU"
+	endif
 		even
-byte_5BA82:	dc.b $1C
-		dc.b $E
-		dc.b "MASAYUKI NAGAO",0
+CredsSK_Maeda:
+	if gameRevision<=REV_0610
+		CredsTxt	$2C,$C,"TATSUYUKI MAEDA"
+	else	; 0612 onwards
+		CredsTxt	$1A,$C,"TATSUYUKI MAEDA"
+	endif
 		even
-byte_5BA94:	dc.b $1D
-		dc.b $16
-		dc.b "JUN SENOUE",0
+CredsSK_Sawada:	
+	if gameRevision<=REV_0610
+		CredsTxt	$2D,$C,"TOMONORI SAWADA"
+	else	; 0612 onwards
+		CredsTxt	$1B,$C,"TOMONORI SAWADA"
+	endif
 		even
-byte_5BAA2:	dc.b $2D
-		dc.b 3
-		dc.b "EXECUTIVE MANAGEMENT",0
+CredsSK_Nagao:
+	if gameRevision<=REV_0610
+		CredsTxt	$2E,$E,"MASAYUKI NAGAO"
+	else	; 0612 onwards
+		CredsTxt	$1C,$E,"MASAYUKI NAGAO"
+	endif
 		even
-byte_5BABA:	dc.b $2F
-		dc.b 6
-		dc.b $53
-		dc.b "HOUICHIROU IRIMAJIRI",0
+CredsSK_Senoue:
+	if gameRevision<=REV_0610
+		CredsTxt	$2F,$16,"JUN SENOUE"
+	else	; 0612 onwards
+		CredsTxt	$1D,$16,"JUN SENOUE"
+	endif
 		even
-byte_5BAD2:	dc.b $30
-		dc.b $12
-		dc.b "TOM KALINSKE",0
+CredsSK_Manage:
+	if gameRevision<=REV_0610
+		CredsTxt	$3F,3,"EXECUTIVE MANAGEMENT"
+	else	; 0612 onwards
+		CredsTxt	$2D,3,"EXECUTIVE MANAGEMENT"
+	endif
 		even
-byte_5BAE2:	dc.b $31
-		dc.b $16
-		dc.b "PAUL RIOUX",0
+CredsSK_Irimajiri:
+	if gameRevision<=REV_0610
+		CredsTxt	$41,6,"SHOUICHIROU IRIMAJIRI"
+	else	; 0612 onwards
+		CredsTxt	$2F,6,"SHOUICHIROU IRIMAJIRI"
+	endif
 		even
-byte_5BAF0:	dc.b $41
-		dc.b $D
-		dc.b "PRODUCT MANAGER",0
+CredsSK_Kalinske:
+	if gameRevision<=REV_0610
+		CredsTxt	$42,$12,"TOM KALINSKE"
+	else	; 0612 onwards
+		CredsTxt	$30,$12,"TOM KALINSKE"
+	endif
 		even
-byte_5BB02:	dc.b $43
-		dc.b $12
-		dc.b "PAMELA KELLY",0
+CredsSK_Rioux:
+	if gameRevision<=REV_0610
+		CredsTxt	$43,$16,"PAUL RIOUX"
+	else	; 0612 onwards
+		CredsTxt	$31,$16,"PAUL RIOUX"
+	endif
 		even
-byte_5BB12:	dc.b $53
-		dc.b 3
-		dc.b "EXECUTIVE COORDINATOR",0
+CredsSK_Product:
+	if gameRevision<=REV_0610
+		CredsTxt	$53,$D,"PRODUCT MANAGER"
+	else	; 0612 onwards
+		CredsTxt	$41,$D,"PRODUCT MANAGER"
+	endif
 		even
-byte_5BB2A:	dc.b $55
-		dc.b $E
-		dc.b "MAMORU SHIGETA",0
+CredsSK_Kelly:
+	if gameRevision<=REV_0610
+		CredsTxt	$55,$12,"PAMELA KELLY"
+	else	; 0612 onwards
+		CredsTxt	$43,$12,"PAMELA KELLY"
+	endif
 		even
-byte_5BB3C:	dc.b $56
-		dc.b $14
-		dc.b "TOMIO TAKAMI",0
+CredsSK_Coord:
+	if gameRevision<=REV_0610
+		CredsTxt	$65,3,"EXECUTIVE COORDINATOR"
+	else	; 0612 onwards
+		CredsTxt	$53,3,"EXECUTIVE COORDINATOR"
+	endif
 		even
-byte_5BB4C:	dc.b $57
-		dc.b $A
-		dc.b "DIANE A. FORNASIER ",0
+CredsSK_Shigeta:
+	if gameRevision<=REV_0610
+		CredsTxt	$67,$E,"MAMORU SHIGETA"
+	else	; 0612 onwards
+		CredsTxt	$55,$E,"MAMORU SHIGETA"
+	endif
 		even
-byte_5BB62:	dc.b $58
-		dc.b $12
-		dc.b "ROGER HECTOR",0
+CredsSK_Takami:
+	if gameRevision<=REV_0610
+		CredsTxt	$68,$14,"TOMIO TAKAMI"
+	else	; 0612 onwards
+		CredsTxt	$56,$14,"TOMIO TAKAMI"
+	endif
 		even
-byte_5BB72:	dc.b $59
-		dc.b 4
-		dc.b "TAKAHARU UTSUNOMIYA",0
+CredsSK_Fornasier:
+	if gameRevision<=REV_0610
+		CredsTxt	$69,$A,"DIANE A. FORNASIER "
+	else	; 0612 onwards
+		CredsTxt	$57,$A,"DIANE A. FORNASIER "
+	endif
 		even
-byte_5BB88:	dc.b $69
-		dc.b $1B
-		dc.b "TESTERS",0
+CredsSK_Hector:
+	if gameRevision<=REV_0610
+		CredsTxt	$6A,$12,"ROGER HECTOR"
+	else	; 0612 onwards
+		CredsTxt	$58,$12,"ROGER HECTOR"
+	endif
 		even
-byte_5BB92:	dc.b $6B
-		dc.b $16
-		dc.b "JASON KUO",0
+CredsSK_Utsunomiya:
+	if gameRevision<=REV_0610
+		CredsTxt	$6B,4,"TAKAHARU UTSUNOMIYA"
+	else	; 0612 onwards
+		CredsTxt	$59,4,"TAKAHARU UTSUNOMIYA"
+	endif
 		even
-byte_5BB9E:	dc.b $6C
-		dc.b $16
-		dc.b "RICK GREER",0
+	if gameRevision<=REV_0610 ; strings were added from 0612 onwards
+	else
+CredsSK_Testers:
+		CredsTxt	$69,$1B,"TESTERS"
 		even
-byte_5BBAC:	dc.b $6D
-		dc.b $12
-		dc.b "MIKE WILLIAMS",0
+CredsSK_Kuo:
+		CredsTxt	$6B,$16,"JASON KUO"
 		even
-byte_5BBBC:	dc.b $7D
-		dc.b 5
-		dc.b "SOUND SPECIAL THANKS",0
+CredsSK_Greer:
+		CredsTxt	$6C,$16,"RICK GREER"
 		even
-byte_5BBD4:	dc.b $7F
-		dc.b $16
-		dc.b "CUBE CORP.",0
+CredsSK_Williams:
+		CredsTxt	$6D,$12,"MIKE WILLIAMS"
 		even
-byte_5BBE2:	dc.b $80
-		dc.b $16
-		dc.b "OPUS CORP.",0
+	endif
+CredsSK_SoundThanks:
+	if gameRevision<=REV_0610
+		CredsTxt	$7B,5,"SOUND SPECIAL THANKS"
+	else	; 0612 onwards
+		CredsTxt	$7D,5,"SOUND SPECIAL THANKS"
+	endif
 		even
-byte_5BBF0:	dc.b $81
-		dc.b 8
-		dc.b "MASANORI NAKAYAMA",0
+CredsSK_Cube:
+	if gameRevision<=REV_0610
+		CredsTxt	$7D,$16,"CUBE CORP."
+	else	; 0612 onwards
+		CredsTxt	$7F,$16,"CUBE CORP."
+	endif
 		even
-byte_5BC04:	dc.b $82
-		dc.b $14
-		dc.b "(STUDIO WHO)",0
+CredsSK_Opus:
+	if gameRevision<=REV_0610
+		CredsTxt	$7E,$16,"OPUS CORP."
+	else	; 0612 onwards
+		CredsTxt	$80,$16,"OPUS CORP."
+	endif
 		even
-byte_5BC14:	dc.b $92
-		dc.b $F
-		dc.b "SPECIAL THANKS",0
+CredsSK_Nakayama2:
+	if gameRevision<=REV_0610
+		CredsTxt	$7F,8,"MASANORI NAKAYAMA"
+	else	; 0612 onwards
+		CredsTxt	$81,8,"MASANORI NAKAYAMA"
+	endif
 		even
-byte_5BC26:	dc.b $94
-		dc.b $10
-		dc.b "JINA ISHIWATARI",0
+CredsSK_Who:
+	if gameRevision<=REV_0610
+		CredsTxt	$80,$14,"(STUDIO WHO)"
+	else	; 0612 onwards
+		CredsTxt	$82,$14,"(STUDIO WHO)"
+	endif
 		even
-byte_5BC38:	dc.b $95
-		dc.b $12
-		dc.b "EMI KAWAMURA",0
+CredsSK_Thanks:
+	if gameRevision<=REV_0610
+		CredsTxt	$90,$F,"SPECIAL THANKS"
+	else	; 0612 onwards
+		CredsTxt	$92,$F,"SPECIAL THANKS"
+	endif
 		even
-byte_5BC48:	dc.b $96
-		dc.b 8
-		dc.b "DEBORAH MCCRACKEN",0
+CredsSK_Ishiwatari:
+	if gameRevision<=REV_0610
+		CredsTxt	$92,$10,"JINA ISHIWATARI"
+	else	; 0612 onwards
+		CredsTxt	$94,$10,"JINA ISHIWATARI"
+	endif
 		even
-byte_5BC5C:	dc.b $97
-		dc.b $14
-		dc.b "TAKU MAKINO",0
+CredsSK_Kawamura:
+	if gameRevision<=REV_0610
+		CredsTxt	$93,$12,"EMI KAWAMURA"
+	else	; 0612 onwards
+		CredsTxt	$95,$12,"EMI KAWAMURA"
+	endif
 		even
-byte_5BC6A:	dc.b $AB
-		dc.b $13
-		dc.b "PRESENTED BY",0
+CredsSK_Mccracken:
+	if gameRevision<=REV_0610
+		CredsTxt	$94,8,"DEBORAH MCCRACKEN"
+	else	; 0612 onwards
+		CredsTxt	$96,8,"DEBORAH MCCRACKEN"
+	endif
 		even
-byte_5BC7A:	dc.b $AD
-		dc.b $20
-		dc.b "SEGA",0
+CredsSK_Makino:
+	if gameRevision<=REV_0610
+		CredsTxt	$95,$14,"TAKU MAKINO"
+	else	; 0612 onwards
+		CredsTxt	$97,$14,"TAKU MAKINO"
+	endif
+		even
+CredsSK_Presented:
+		CredsTxt	$AB,$13,"PRESENTED BY"
+		even
+CredsSK_Sega:
+		CredsTxt	$AD,$20,"SEGA"
 		even
 byte_5BC82:	dc.b $BD
 		dc.b $20
@@ -122580,6 +122796,11 @@ CreditsText_Part1:
 		dc.w byte_5BE54-CreditsText_Part1
 		dc.w byte_5BE6A-CreditsText_Part1
 		dc.w byte_5BE78-CreditsText_Part1
+	if gameRevision<=REV_0610 ; strings were removed from 0612 onwards
+		dc.w CredsS3K_Animator-CreditsText_Part1
+		dc.w CredsS3K_Yuda2-CreditsText_Part1
+	else
+	endif
 		dc.w byte_5BE88-CreditsText_Part1
 		dc.w byte_5BE98-CreditsText_Part1
 		dc.w byte_5BEAC-CreditsText_Part1
@@ -122589,152 +122810,171 @@ CreditsText_Part1:
 		dc.w byte_5BEEC-CreditsText_Part1
 		dc.w byte_5BEFC-CreditsText_Part1
 		dc.w byte_5BF12-CreditsText_Part1
+	if gameRevision<=REV_0610 ; strings were added from 0612 onwards
+	else
 		dc.w byte_5BF26-CreditsText_Part1
 		dc.w byte_5BF36-CreditsText_Part1
+	endif
 		dc.w byte_5BF46-CreditsText_Part1
-byte_5BCD2:	dc.b $F
-		dc.b 7
-		dc.b "EXECUTIVE PRODUCER",0
+byte_5BCD2:	
+		CredsTxt	$F, 7, "EXECUTIVE PRODUCER"
 		even
-byte_5BCE8:	dc.b $11
-		dc.b $E
-		dc.b "HAYAO NAKAYAMA",0
+byte_5BCE8:	
+		CredsTxt	$11, $E, "HAYAO NAKAYAMA"
 		even
-byte_5BCFA:	dc.b $21
-		dc.b $B
-		dc.b "PROJECT MANAGERS",0
+byte_5BCFA:	
+		CredsTxt	$21, $B, "PROJECT MANAGERS"
 		even
-byte_5BD0E:	dc.b $23
-		dc.b $10
-		dc.b "HISASHI SUZUKI",0
+byte_5BD0E:	
+		CredsTxt	$23, $10, "HISASHI SUZUKI"
 		even
-byte_5BD20:	dc.b $24
-		dc.b $E
-		dc.b "SHINOBU TOYODA",0
+byte_5BD20:	
+		CredsTxt	$24, $E, "SHINOBU TOYODA"
 		even
-byte_5BD32:	dc.b $25
-		dc.b $E
-		dc.b "MASAHARU YOSHII",0
+byte_5BD32:	
+		CredsTxt	$25, $E, "MASAHARU YOSHII"
 		even
-byte_5BD44:	dc.b $35
-		dc.b $19
-		dc.b "PRODUCER",0
+byte_5BD44:	
+		CredsTxt	$35, $19, "PRODUCER"
 		even
-byte_5BD50:	dc.b $37
-		dc.b $18
-		dc.b "YUJI NAKA",0
+byte_5BD50:	
+		CredsTxt	$37, $18, "YUJI NAKA"
 		even
-byte_5BD5C:	dc.b $47
-		dc.b $1B
-		dc.b "DIRECTOR",0
+byte_5BD5C:	
+		CredsTxt	$47, $1B, "DIRECTOR"
 		even
-byte_5BD68:	dc.b $49
-		dc.b 8
-		dc.b "HIROKAZU YASUHARA",0
+byte_5BD68:	
+		CredsTxt	$49, 8, "HIROKAZU YASUHARA"
 		even
-byte_5BD7C:	dc.b $59
-		dc.b 9
-		dc.b "LEAD GAME DESIGNER",0
+byte_5BD7C:	
+		CredsTxt	$59, 9, "LEAD GAME DESIGNER"
 		even
-byte_5BD92:	dc.b $5B
-		dc.b 8
-		dc.b "HIROKAZU YASUHARA",0
+byte_5BD92:	
+		CredsTxt	$5B, 8, "HIROKAZU YASUHARA"
 		even
-byte_5BDA6:	dc.b $6B
-		dc.b 3
-		dc.b "SENIOR GAME DESIGNERS",0
+byte_5BDA6:	
+		CredsTxt	$6B, 3, "SENIOR GAME DESIGNERS"
 		even
-byte_5BDBE:	dc.b $6D
-		dc.b $A
-		dc.b "HISAYOSHI YOSHIDA",0
+byte_5BDBE:	
+		CredsTxt	$6D, $A, "HISAYOSHI YOSHIDA"
 		even
-byte_5BDD2:	dc.b $6E
-		dc.b $10
-		dc.b "TAKASHI IIZUKA",0
+byte_5BDD2:	
+		CredsTxt	$6E, $10, "TAKASHI IIZUKA"
 		even
-byte_5BDE4:	dc.b $7E
-		dc.b $B
-		dc.b "LEAD PROGRAMMER",0
+byte_5BDE4:	
+		CredsTxt	$7E, $B, "LEAD PROGRAMMER"
 		even
-byte_5BDF6:	dc.b $80
-		dc.b $18
-		dc.b "YUJI NAKA",0
+byte_5BDF6:	
+		CredsTxt	$80, $18, "YUJI NAKA"
 		even
-byte_5BE02:	dc.b $90
-		dc.b 7
-		dc.b "SENIOR PROGRAMMERS",0
+byte_5BE02:	
+		CredsTxt	$90, 7, "SENIOR PROGRAMMERS"
 		even
-byte_5BE18:	dc.b $92
-		dc.b $C
-		dc.b "TAKAHIRO HAMANO",0
+byte_5BE18:	
+		CredsTxt	$92, $C, "TAKAHIRO HAMANO"
 		even
-byte_5BE2A:	dc.b $93
-		dc.b 8
-		dc.b "MASANOBU YAMAMOTO",0
+byte_5BE2A:	
+		CredsTxt	$93, 8, "MASANOBU YAMAMOTO"
 		even
-byte_5BE3E:	dc.b $A3
-		dc.b 7
-		dc.b "CHARACTER DESIGNER",0
+byte_5BE3E:	
+		CredsTxt	$A3, 7, "CHARACTER DESIGNER"
 		even
-byte_5BE54:	dc.b $A5
-		dc.b 6
-		dc.b "TAKASHI THOMAS YUDA",0
+byte_5BE54:	
+		CredsTxt	$A5, 6, "TAKASHI THOMAS YUDA"
 		even
-byte_5BE6A:	dc.b $B5
-		dc.b $17
-		dc.b "C.G. ARTIST",0
+byte_5BE6A:	
+		CredsTxt	$B5, $17, "C.G. ARTIST"
 		even
-byte_5BE78:	dc.b $B7
-		dc.b $12
-		dc.b "KUNITAKE AOKI",0
+byte_5BE78:	
+		CredsTxt	$B7, $12, "KUNITAKE AOKI"
 		even
-byte_5BE88:	dc.b $C7
-		dc.b $13
-		dc.b "ENEMY ARTIST",0
+	if gameRevision<=REV_0610 ; strings were removed from 0612 onwards
+CredsS3K_Animator:	CredsTxt	$C7,$1B,"ANIMATOR"
 		even
-byte_5BE98:	dc.b $C9
-		dc.b $A
-		dc.b "SATOSHI YOKOKAWA",0
+CredsS3K_Yuda2:	CredsTxt	$C9,6,"TAKASHI THOMAS YUDA"
 		even
-byte_5BEAC:	dc.b $D9
-		dc.b $11
-		dc.b "SCENE ARTISTS",0
+	else
+	endif
+byte_5BE88:	
+	if gameRevision<=REV_0610
+		CredsTxt	$D9, $13, "ENEMY ARTIST"
+	else	; 0612 onwards
+		CredsTxt	$C7, $13, "ENEMY ARTIST"
+	endif
 		even
-byte_5BEBC:	dc.b $DB
-		dc.b $12
-		dc.b "KUNITAKE AOKI",0
+byte_5BE98:	
+	if gameRevision<=REV_0610
+		CredsTxt	$DB, $A, "SATOSHI YOKOKAWA"
+	else	; 0612 onwards
+		CredsTxt	$C9, $A, "SATOSHI YOKOKAWA"
+	endif
 		even
-byte_5BECC:	dc.b $DC
-		dc.b $14
-		dc.b "CHIE YOSHIDA",0
+byte_5BEAC:	
+	if gameRevision<=REV_0610
+		CredsTxt	$EB, $11, "SCENE ARTISTS"
+	else	; 0612 onwards
+		CredsTxt	$D9, $11, "SCENE ARTISTS"
+	endif
 		even
-byte_5BEDC:	dc.b $DD
-		dc.b $12
-		dc.b "TSUNEKO AOKI",0
+byte_5BEBC:	
+	if gameRevision<=REV_0610
+		CredsTxt	$ED, $12, "KUNITAKE AOKI"
+	else	; 0612 onwards
+		CredsTxt	$DB, $12, "KUNITAKE AOKI"
+	endif
 		even
-byte_5BEEC:	dc.b $DE
-		dc.b $10
-		dc.b "SHIGERU OKADA",0
+byte_5BECC:	
+	if gameRevision<=REV_0610
+		CredsTxt	$EE, $14, "CHIE YOSHIDA"
+	else	; 0612 onwards
+		CredsTxt	$DC, $14, "CHIE YOSHIDA"
+	endif
 		even
-byte_5BEFC:	dc.b $DF
-		dc.b 6
-		dc.b "TAKASHI THOMAS YUDA",0
+byte_5BEDC:	
+	if gameRevision<=REV_0610
+		CredsTxt	$EF, $12, "TSUNEKO AOKI"
+	else	; 0612 onwards
+		CredsTxt	$DD, $12, "TSUNEKO AOKI"
+	endif
 		even
-byte_5BF12:	dc.b $E0
-		dc.b $A
-		dc.b "SATOSHI YOKOKAWA",0
+byte_5BEEC:	
+	if gameRevision<=REV_0610
+		CredsTxt	$F0, $10, "SHIGERU OKADA"
+	else	; 0612 onwards
+		CredsTxt	$DE, $10, "SHIGERU OKADA"
+	endif
 		even
-byte_5BF26:	dc.b $F0
-		dc.b $11
-		dc.b "ART ASSISTANT",0
+byte_5BEFC:	
+	if gameRevision<=REV_0610
+		CredsTxt	$F1, 6, "TAKASHI THOMAS YUDA"
+	else	; 0612 onwards
+		CredsTxt	$DF, 6, "TAKASHI THOMAS YUDA"
+	endif
 		even
-byte_5BF36:	dc.b $F2
-		dc.b $12
-		dc.b "OSAMU OHASHI",0
+byte_5BF12:	
+	if gameRevision<=REV_0610
+		CredsTxt	$F2, $A, "SATOSHI YOKOKAWA"
+	else	; 0612 onwards
+		CredsTxt	$E0, $A, "SATOSHI YOKOKAWA"
+	endif
 		even
+	if gameRevision<=REV_0610 ; strings were moved here from 0612 onwards
+	else
+byte_5BF26:	
+		CredsTxt	$F0, $11, "ART ASSISTANT"
+		even
+byte_5BF36:	
+		CredsTxt	$F2, $12, "OSAMU OHASHI"
+		even
+	endif
 byte_5BF46:	dc.b $FF
 		dc.b $F8
 CreditsText_Part2:
+	if gameRevision<=REV_0610 ; strings were removed from 0612 onwards
+		dc.w byte_5BF26-CreditsText_Part2
+		dc.w byte_5BF36-CreditsText_Part2
+	else
+	endif
 		dc.w byte_5BFAE-CreditsText_Part2
 		dc.w byte_5BFC0-CreditsText_Part2
 		dc.w byte_5BFCE-CreditsText_Part2
@@ -122766,10 +123006,13 @@ CreditsText_Part2:
 		dc.w byte_5C182-CreditsText_Part2
 		dc.w byte_5C198-CreditsText_Part2
 		dc.w byte_5C1A8-CreditsText_Part2
+	if gameRevision<=REV_0610 ; strings were added from 0612 onwards
+	else
 		dc.w byte_5C1BE-CreditsText_Part2
 		dc.w byte_5C1C8-CreditsText_Part2
 		dc.w byte_5C1D4-CreditsText_Part2
 		dc.w byte_5C1E2-CreditsText_Part2
+	endif
 		dc.w byte_5C1F2-CreditsText_Part2
 		dc.w byte_5C20A-CreditsText_Part2
 		dc.w byte_5C222-CreditsText_Part2
@@ -122786,201 +123029,336 @@ CreditsText_Part2:
 		dc.w byte_5C2D0-CreditsText_Part2
 		dc.w byte_5C2D8-CreditsText_Part2
 		dc.w byte_5C2DE-CreditsText_Part2
-byte_5BFAE:	dc.b 2
-		dc.b $D
-		dc.b "MUSIC COMPOSERS",0
+	if gameRevision<=REV_0610 ; strings were moved above from 0612 onwards
+byte_5BF26:	
+		CredsTxt	2, $11, "ART ASSISTANT"
 		even
-byte_5BFC0:	dc.b 4
-		dc.b $16
-		dc.b "BRAD BUXER",0
+byte_5BF36:	
+		CredsTxt	4, $12, "OSAMU OHASHI"
 		even
-byte_5BFCE:	dc.b 5
-		dc.b $12
-		dc.b "BOBBY BROOKS",0
+	else
+	endif
+byte_5BFAE:
+	if gameRevision<=REV_0610
+		CredsTxt $14,$D,"MUSIC COMPOSERS"
+	else	; 0612 onwards
+		CredsTxt 2,$D,"MUSIC COMPOSERS"
+	endif
 		even
-byte_5BFDE:	dc.b 6
-		dc.b $14
-		dc.b "DARRYL ROSS",0
+byte_5BFC0:
+	if gameRevision<=REV_0610
+		CredsTxt $16,$16,"BRAD BUXER"
+	else	; 0612 onwards
+		CredsTxt 4,$16,"BRAD BUXER"
+	endif
 		even
-byte_5BFEC:	dc.b 7
-		dc.b $14
-		dc.b "GEOFF GRACE",0
+byte_5BFCE:
+	if gameRevision<=REV_0610
+		CredsTxt $17,$12,"BOBBY BROOKS"
+	else	; 0612 onwards
+		CredsTxt 5,$12,"BOBBY BROOKS"
+	endif
 		even
-byte_5BFFA:	dc.b 8
-		dc.b $E
-		dc.b "DOUG GRIGSBY III",0
+byte_5BFDE:
+	if gameRevision<=REV_0610
+		CredsTxt $18,$14,"DARRYL ROSS"
+	else	; 0612 onwards
+		CredsTxt 6,$14,"DARRYL ROSS"
+	endif
 		even
-byte_5C00E:	dc.b 9
-		dc.b $1A
-		dc.b "SCIROCCO",0
+byte_5BFEC:
+	if gameRevision<=REV_0610
+		CredsTxt $19,$14,"GEOFF GRACE"
+	else	; 0612 onwards
+		CredsTxt 7,$14,"GEOFF GRACE"
+	endif
 		even
-byte_5C01A:	dc.b $A
-		dc.b $E
-		dc.b "HOWARD DROSSIN",0
+byte_5BFFA:
+	if gameRevision<=REV_0610
+		CredsTxt $1A,$E,"DOUG GRIGSBY III"
+	else	; 0612 onwards
+		CredsTxt 8,$E,"DOUG GRIGSBY III"
+	endif
 		even
-byte_5C02C:	dc.b $1A
-		dc.b $D
-		dc.b "SEGA SOUND TEAM",0
+byte_5C00E:
+	if gameRevision<=REV_0610
+		CredsTxt $1B,$1A,"SCIROCCO"
+	else	; 0612 onwards
+		CredsTxt 9,$1A,"SCIROCCO"
+	endif
 		even
-byte_5C03E:	dc.b $1C
-		dc.b $24
-		dc.b "BO",0
+byte_5C01A:
+	if gameRevision<=REV_0610
+		CredsTxt $1C,$E,"HOWARD DROSSIN"
+	else	; 0612 onwards
+		CredsTxt $A,$E,"HOWARD DROSSIN"
+	endif
 		even
-byte_5C044:	dc.b $1D
-		dc.b $12
-		dc.b "SACHIO OGAWA",0
+byte_5C02C:
+	if gameRevision<=REV_0610
+		CredsTxt $2C,$D,"SEGA SOUND TEAM"
+	else	; 0612 onwards
+		CredsTxt $1A,$D,"SEGA SOUND TEAM"
+	endif
 		even
-byte_5C054:	dc.b $1E
-		dc.b $20
-		dc.b "MILPO",0
+byte_5C03E:
+	if gameRevision<=REV_0610
+		CredsTxt $2E,$24,"BO"
+	else	; 0612 onwards
+		CredsTxt $1C,$24,"BO"
+	endif
 		even
-byte_5C05C:	dc.b $1F
-		dc.b $A
-		dc.b "MASARU SETSUMARU",0
+byte_5C044:
+	if gameRevision<=REV_0610
+		CredsTxt $2F,$12,"SACHIO OGAWA"
+	else	; 0612 onwards
+		CredsTxt $1D,$12,"SACHIO OGAWA"
+	endif
 		even
-byte_5C070:	dc.b $20
-		dc.b $C
-		dc.b "TATSUYUKI MAEDA",0
+byte_5C054:
+	if gameRevision<=REV_0610
+		CredsTxt $30,$20,"MILPO"
+	else	; 0612 onwards
+		CredsTxt $1E,$20,"MILPO"
+	endif
 		even
-byte_5C082:	dc.b $21
-		dc.b $C
-		dc.b "TOMONORI SAWADA",0
+byte_5C05C:
+	if gameRevision<=REV_0610
+		CredsTxt $31,$A,"MASARU SETSUMARU"
+	else	; 0612 onwards
+		CredsTxt $1F,$A,"MASARU SETSUMARU"
+	endif
 		even
-byte_5C094:	dc.b $22
-		dc.b $E
-		dc.b "MASAYUKI NAGAO",0
+byte_5C070:
+	if gameRevision<=REV_0610
+		CredsTxt $32,$C,"TATSUYUKI MAEDA"
+	else	; 0612 onwards
+		CredsTxt $20,$C,"TATSUYUKI MAEDA"
+	endif
 		even
-byte_5C0A6:	dc.b $23
-		dc.b $16
-		dc.b "JUN SENOUE",0
+byte_5C082:
+	if gameRevision<=REV_0610
+		CredsTxt $33,$C,"TOMONORI SAWADA"
+	else	; 0612 onwards
+		CredsTxt $21,$C,"TOMONORI SAWADA"
+	endif
 		even
-byte_5C0B4:	dc.b $33
-		dc.b 9
-		dc.b "SOUND COORDINATOR",0
+byte_5C094:
+	if gameRevision<=REV_0610
+		CredsTxt $34,$E,"MASAYUKI NAGAO"
+	else	; 0612 onwards
+		CredsTxt $22,$E,"MASAYUKI NAGAO"
+	endif
 		even
-byte_5C0C8:	dc.b $35
-		dc.b $14
-		dc.b "HISAKI NIMIYA",0
+byte_5C0A6:
+	if gameRevision<=REV_0610
+		CredsTxt $35,$16,"JUN SENOUE"
+	else	; 0612 onwards
+		CredsTxt $23,$16,"JUN SENOUE"
+	endif
 		even
-byte_5C0D8:	dc.b $45
-		dc.b 3
-		dc.b "EXECUTIVE MANAGEMENT",0
+byte_5C0B4:
+	if gameRevision<=REV_0610
+		CredsTxt $45,9,"SOUND COORDINATOR"
+	else	; 0612 onwards
+		CredsTxt $33,9,"SOUND COORDINATOR"
+	endif
 		even
-byte_5C0F0:	dc.b $47
-		dc.b 6
-		dc.b "SHOUICHIROU IRIMAJIRI",0
+byte_5C0C8:
+	if gameRevision<=REV_0610
+		CredsTxt $47,$14,"HISAKI NIMIYA"
+	else	; 0612 onwards
+		CredsTxt $35,$14,"HISAKI NIMIYA"
+	endif
 		even
-byte_5C108:	dc.b $48
-		dc.b $12
-		dc.b "TOM KALINSKE",0
+byte_5C0D8:
+	if gameRevision<=REV_0610
+		CredsTxt $57,3,"EXECUTIVE MANAGEMENT"
+	else	; 0612 onwards
+		CredsTxt $45,3,"EXECUTIVE MANAGEMENT"
+	endif
 		even
-byte_5C118:	dc.b $49
-		dc.b $16
-		dc.b "PAUL RIOUX",0
+byte_5C0F0:
+	if gameRevision<=REV_0610
+		CredsTxt $59,6,"SHOUICHIROU IRIMAJIRI"
+	else	; 0612 onwards
+		CredsTxt $47,6,"SHOUICHIROU IRIMAJIRI"
+	endif
 		even
-byte_5C126:	dc.b $59
-		dc.b $D
-		dc.b "PRODUCT MANAGER",0
+byte_5C108:
+	if gameRevision<=REV_0610
+		CredsTxt $5A,$12,"TOM KALINSKE"
+	else	; 0612 onwards
+		CredsTxt $48,$12,"TOM KALINSKE"
+	endif
 		even
-byte_5C138:	dc.b $5B
-		dc.b $12
-		dc.b "PAMELA KELLY",0
+byte_5C118:
+	if gameRevision<=REV_0610
+		CredsTxt $5B,$16,"PAUL RIOUX"
+	else	; 0612 onwards
+		CredsTxt $49,$16,"PAUL RIOUX"
+	endif
 		even
-byte_5C148:	dc.b $6B
-		dc.b 3
-		dc.b "EXECUTIVE COORDINATOR",0
+byte_5C126:
+	if gameRevision<=REV_0610
+		CredsTxt $6B,$D,"PRODUCT MANAGER"
+	else	; 0612 onwards
+		CredsTxt $59,$D,"PRODUCT MANAGER"
+	endif
 		even
-byte_5C160:	dc.b $6D
-		dc.b $E
-		dc.b "MAMORU SHIGETA",0
+byte_5C138:
+	if gameRevision<=REV_0610
+		CredsTxt $6D,$12,"PAMELA KELLY"
+	else	; 0612 onwards
+		CredsTxt $5B,$12,"PAMELA KELLY"
+	endif
 		even
-byte_5C172:	dc.b $6E
-		dc.b $14
-		dc.b "TOMIO TAKAMI",0
+byte_5C148:
+	if gameRevision<=REV_0610
+		CredsTxt $7D,3,"EXECUTIVE COORDINATOR"
+	else	; 0612 onwards
+		CredsTxt $6B,3,"EXECUTIVE COORDINATOR"
+	endif
 		even
-byte_5C182:	dc.b $6F
-		dc.b $A
-		dc.b "DIANE A. FORNASIER ",0
+byte_5C160:
+	if gameRevision<=REV_0610
+		CredsTxt $7F,$E,"MAMORU SHIGETA"
+	else	; 0612 onwards
+		CredsTxt $6D,$E,"MAMORU SHIGETA"
+	endif
 		even
-byte_5C198:	dc.b $70
-		dc.b $12
-		dc.b "ROGER HECTOR",0
+byte_5C172:
+	if gameRevision<=REV_0610
+		CredsTxt $80,$14,"TOMIO TAKAMI"
+	else	; 0612 onwards
+		CredsTxt $6E,$14,"TOMIO TAKAMI"
+	endif
 		even
-byte_5C1A8:	dc.b $71
-		dc.b 4
-		dc.b "TAKAHARU UTSUNOMIYA",0
+byte_5C182:
+	if gameRevision<=REV_0610
+		CredsTxt $81,$A,"DIANE A. FORNASIER "
+	else	; 0612 onwards
+		CredsTxt $6F,$A,"DIANE A. FORNASIER "
+	endif
 		even
-byte_5C1BE:	dc.b $81
-		dc.b $1B
-		dc.b "TESTERS",0
+byte_5C198:
+	if gameRevision<=REV_0610
+		CredsTxt $82,$12,"ROGER HECTOR"
+	else	; 0612 onwards
+		CredsTxt $70,$12,"ROGER HECTOR"
+	endif
 		even
-byte_5C1C8:	dc.b $83
-		dc.b $16
-		dc.b "JASON KUO",0
+byte_5C1A8:
+	if gameRevision<=REV_0610
+		CredsTxt $83,4,"TAKAHARU UTSUNOMIYA"
+	else	; 0612 onwards
+		CredsTxt $71,4,"TAKAHARU UTSUNOMIYA"
+	endif
 		even
-byte_5C1D4:	dc.b $84
-		dc.b $16
-		dc.b "RICK GREER",0
+	if gameRevision<=REV_0610 ; strings were added from 0612 onwards
+	else
+byte_5C1BE:
+		CredsTxt $81,$1B,"TESTERS"
 		even
-byte_5C1E2:	dc.b $85
-		dc.b $12
-		dc.b "MIKE WILLIAMS",0
+byte_5C1C8:
+		CredsTxt $83,$16,"JASON KUO"
 		even
-byte_5C1F2:	dc.b $95
-		dc.b 5
-		dc.b "SOUND SPECIAL THANKS",0
+byte_5C1D4:
+		CredsTxt $84,$16,"RICK GREER"
 		even
-byte_5C20A:	dc.b $97
-		dc.b 6
-		dc.b "MAYUMI NINA SAKAZAKI",0
+byte_5C1E2:
+		CredsTxt $85,$12,"MIKE WILLIAMS"
 		even
-byte_5C222:	dc.b $98
-		dc.b $20
-		dc.b "(MRM)",0
+	endif
+byte_5C1F2:
+	if gameRevision<=REV_0610
+		CredsTxt $93,5,"SOUND SPECIAL THANKS"
+	else	; 0612 onwards
+		CredsTxt $95,5,"SOUND SPECIAL THANKS"
+	endif
 		even
-byte_5C22A:	dc.b $99
-		dc.b $16
-		dc.b "CUBE CORP.",0
+byte_5C20A:
+	if gameRevision<=REV_0610
+		CredsTxt $95,6,"MAYUMI NINA SAKAZAKI"
+	else	; 0612 onwards
+		CredsTxt $97,6,"MAYUMI NINA SAKAZAKI"
+	endif
 		even
-byte_5C238:	dc.b $9A
-		dc.b $16
-		dc.b "OPUS CORP.",0
+byte_5C222:
+	if gameRevision<=REV_0610
+		CredsTxt $96,$20,"(MRM)"
+	else	; 0612 onwards
+		CredsTxt $98,$20,"(MRM)"
+	endif
 		even
-byte_5C246:	dc.b $9B
-		dc.b 8
-		dc.b "MASANORI NAKAYAMA",0
+byte_5C22A:
+	if gameRevision<=REV_0610
+		CredsTxt $97,$16,"CUBE CORP."
+	else	; 0612 onwards
+		CredsTxt $99,$16,"CUBE CORP."
+	endif
 		even
-byte_5C25A:	dc.b $9C
-		dc.b $14
-		dc.b "(STUDIO WHO)",0
+byte_5C238:
+	if gameRevision<=REV_0610
+		CredsTxt $98,$16,"OPUS CORP."
+	else	; 0612 onwards
+		CredsTxt $9A,$16,"OPUS CORP."
+	endif
 		even
-byte_5C26A:	dc.b $AC
-		dc.b $F
-		dc.b "SPECIAL THANKS",0
+byte_5C246:
+	if gameRevision<=REV_0610
+		CredsTxt $99,8,"MASANORI NAKAYAMA"
+	else	; 0612 onwards
+		CredsTxt $9B,8,"MASANORI NAKAYAMA"
+	endif
 		even
-byte_5C27C:	dc.b $AE
-		dc.b $10
-		dc.b "JINA ISHIWATARI",0
+byte_5C25A:
+	if gameRevision<=REV_0610
+		CredsTxt $9A,$14,"(STUDIO WHO)"
+	else	; 0612 onwards
+		CredsTxt $9C,$14,"(STUDIO WHO)"
+	endif
 		even
-byte_5C28E:	dc.b $AF
-		dc.b $12
-		dc.b "EMI KAWAMURA",0
+byte_5C26A:
+	if gameRevision<=REV_0610
+		CredsTxt $AA,$F,"SPECIAL THANKS"
+	else	; 0612 onwards
+		CredsTxt $AC,$F,"SPECIAL THANKS"
+	endif
 		even
-byte_5C29E:	dc.b $B0
-		dc.b 8
-		dc.b "DEBORAH MCCRACKEN",0
+byte_5C27C:
+	if gameRevision<=REV_0610
+		CredsTxt $AC,$10,"JINA ISHIWATARI"
+	else	; 0612 onwards
+		CredsTxt $AE,$10,"JINA ISHIWATARI"
+	endif
 		even
-byte_5C2B2:	dc.b $B1
-		dc.b $14
-		dc.b "TAKU MAKINO",0
+byte_5C28E:
+	if gameRevision<=REV_0610
+		CredsTxt $AD,$12,"EMI KAWAMURA"
+	else	; 0612 onwards
+		CredsTxt $AF,$12,"EMI KAWAMURA"
+	endif
 		even
-byte_5C2C0:	dc.b $C5
-		dc.b $13
-		dc.b "PRESENTED BY",0
+byte_5C29E:
+	if gameRevision<=REV_0610
+		CredsTxt $AE,8,"DEBORAH MCCRACKEN"
+	else	; 0612 onwards
+		CredsTxt $B0,8,"DEBORAH MCCRACKEN"
+	endif
 		even
-byte_5C2D0:	dc.b $C7
-		dc.b $20
-		dc.b "SEGA",0
+byte_5C2B2:
+	if gameRevision<=REV_0610
+		CredsTxt $AF,$14,"TAKU MAKINO"
+	else	; 0612 onwards
+		CredsTxt $B1,$14,"TAKU MAKINO"
+	endif
+		even
+byte_5C2C0:
+		CredsTxt $C5,$13,"PRESENTED BY"
+		even
+byte_5C2D0:
+		CredsTxt $C7,$20,"SEGA"
 		even
 byte_5C2D8:	dc.b $D7
 		dc.b $20
@@ -131976,11 +132354,16 @@ loc_642F0:
 
 loc_64310:
 		move.b	#$18,routine(a0)
+	if gameRevision<=REV_0610 ; code was added from 0612 onwards
+	else
 		clr.b	(Update_HUD_timer).w
+	endif
 		move.w	#2,$44(a0)
 		move.l	#Map_HPZKnucklesGrab,mappings(a0)
 		move.b	#2,mapping_frame(a0)
 		bset	#4,$38(a0)
+	if gameRevision<=REV_0610 ; code was added from 0612 onwards
+	else
 		move.b	#mus_LRZ2,(Current_music+1).w
 		jsr	(AllocateObject).l
 		bne.s	locret_6434E
@@ -131988,6 +132371,7 @@ loc_64310:
 		move.b	#mus_LRZ2,subtype(a1)
 
 locret_6434E:
+	endif
 		rts
 ; ---------------------------------------------------------------------------
 
@@ -131999,6 +132383,10 @@ loc_64356:
 		add.w	d1,y_pos(a0)
 		move.b	#$1A,routine(a0)
 		move.l	#loc_643A4,$34(a0)
+	if gameRevision<=REV_0610 ; code was removed from 0612 onwards
+		clr.b	(Update_HUD_timer).w
+	else
+	endif
 		moveq	#signextendB(sfx_DoorMove),d0
 		jsr	(Play_SFX).l
 		lea	byte_6680A(pc),a1
@@ -141906,7 +142294,10 @@ byte_6B948:
 		dc.b    0
 		dc.b    0
 		dc.b    6
-	if gameRevision<=REV_0612
+	if gameRevision<=REV_0610
+		dc.b -$43
+		dc.b  $65
+	elseif gameRevision<=REV_0612	; 0612 onwards
 		dc.b -$43
 		dc.b -$15
 	else	; 0618 onwards
@@ -181719,7 +182110,11 @@ Ending_Give_SuperSonic:
 	.continued:
 		move.b	#$81,(Player_1+object_control).w
 		move.b	#0,(Player_1+invincibility_timer).w
+	if gameRevision<=REV_0610
+		bset	#Status_Invincible,status_secondary(a1)
+	else	; 0612 onwards
 		bset	#Status_Invincible,(Player_1+status_secondary).w
+	endif
 		rts
 ; ---------------------------------------------------------------------------
 
@@ -199825,7 +200220,11 @@ PLCID_4E:	plcptr PLC_4E_4F				; Spikes and springs (unused)
 PLCID_4F:	plcptr PLC_4E_4F				; Spikes and springs (unused)
 PLCID_50:	plcptr PLC_50					; Glowing Bonus
 PLCID_51:	plcptr PLC_51					; Slots bonus
+	if gameRevision<=REV_0610
+PLCID_52:	plcptr PLC_53_Through_5A			; AIZ1 boss (unused)
+	else	; 0612 onwards
 PLCID_52:	plcptr PLC_52					; Miles life icon/universal level graphics
+	endif
 PLCID_53:	plcptr PLC_53_Through_5A			; AIZ1 boss (unused)
 PLCID_54:	plcptr PLC_53_Through_5A			; AIZ1 boss (unused)
 PLCID_55:	plcptr PLC_53_Through_5A			; AIZ1 boss (unused)
@@ -200171,12 +200570,15 @@ PLC_51: plrlistheader
 		plreq ArtTile_SlotsBlocks, ArtNem_SlotsBlocks
 PLC_51_End
 
+	if gameRevision<=REV_0610 ; data was added from 0612 onwards
+	else
 PLC_52: plrlistheader
 		plreq ArtTile_PlayerLifeIcon, ArtNem_MilesLifeIcon
 		plreq ArtTile_Monitors, ArtNem_Monitors
 		plreq ArtTile_Ring, ArtNem_RingHUDText
 		plreq ArtTile_StarPost, ArtNem_EnemyPtsStarPost
 PLC_52_End
+	endif
 
 PLC_53_Through_5A: plrlistheader
 		plreq ArtTile_AIZMiniboss, ArtNem_AIZMiniboss
@@ -201340,11 +201742,17 @@ S2K_Sprite_Lists:
 		dc.l S2KSprite_OOZ2		; 21
 		dc.l S2KSprite_MCZ1		; 22
 		dc.l S2KSprite_MCZ2		; 23
-		dc.l $33F06E	;byte_33F06E	; 24
-	if gameRevision<=REV_0612
+	if gameRevision<=REV_0610
+		dc.l $33F000			; 24
+	else
+		dc.l $33F06E	;byte_33F06E	; 24 (0612 onwards)
+	endif
+	if gameRevision<=REV_0610
+		dc.l $33F6BA			; 25
+	elseif gameRevision<=REV_0612
 		dc.l $33F728			; 25 (0612)
 	else	; 0618 onwards
-		dc.l $33F74C	;byte_33F74C	; 25 (0618, 0619, Final)
+		dc.l $33F74C	;byte_33F74C	; 25 (0618 onwards)
 	endif
 		dc.l S2KSprite_CPZ1		; 26
 		dc.l S2KSprite_CPZ2		; 27
@@ -202237,9 +202645,12 @@ ArtNem_BlueSphereSKLogo:
 ArtNem_BlueSphereTails:
 		binclude "General/Blue Sphere/Nemesis Art/Tails Pose.nem"
 		even
+	if gameRevision<=REV_0610 ; data was added from 0612 onwards
+	else
 ArtNem_MilesLifeIcon:
 		binclude "General/Sprites/HUD Icon/Miles Life Icon.nem"
 		even
+	endif
 ArtUnc_Invincibility:
 		binclude "General/Sprites/Shields/Invincibility.unc"
 ArtUnc_Invincibility_end:
@@ -202560,7 +202971,7 @@ Slots_128x128_Kos:
 		even
 
 	if ~~strip_padding
-		align $100
+		align $200 ; todo
 	else
 		even
 	endif
@@ -202938,7 +203349,11 @@ CNZ2_Rings:
 SpriteTerminat6:
 		dc.w $FFFF, 0, 0
 FBZ1_Sprites:
+	if gameRevision<=REV_0610
+		binclude "Levels/FBZ/Object Pos/1-0610.bin"
+	else	; 0612 onwards
 		binclude "Levels/FBZ/Object Pos/1.bin"
+	endif
 		even
 FBZ2_Sprites:
 		binclude "Levels/FBZ/Object Pos/2.bin"
@@ -204007,10 +204422,16 @@ DEZ3_Rings:
 		binclude "Levels/DEZ/Ring Pos/3.bin"
 		even
 SSLayoutData1_Kos:
+	if gameRevision<=REV_0610
+		binclude "General/Special Stage/Layout/SK Set 1-0610.kos"
+	else	; 0612 onwards
 		binclude "General/Special Stage/Layout/SK Set 1.kos"
+	endif
 		even
 SSLayoutData2_Kos:
-	if gameRevision<=REV_0612
+	if gameRevision<=REV_0610
+		binclude "General/Special Stage/Layout/SK Set 2-0610.kos"
+	elseif gameRevision<=REV_0612 ; 0612 onwards
 		binclude "General/Special Stage/Layout/SK Set 2-0612.kos"
 	else	; 0618 onwards
 		binclude "General/Special Stage/Layout/SK Set 2.kos"
