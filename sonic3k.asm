@@ -45,7 +45,7 @@ Size_of_Snd_driver2_guess = $690
 Size_of_Snd_Bank1 = $3EFC
 ; This particular bank has its contents aligned to the end
 
-REV_0608	= 0	; June 8, 1994 prototype (checksum is inaccurate, skdisasm generates it wrong)
+REV_0608	= 0	; June 8, 1994 prototype (checksum is inaccurate, the proto has 0607 in its place as an internal label)
 REV_0610	= 1	; June 10, 1994 prototype
 REV_0612	= 2	; June 12, 1994 prototype
 REV_0618	= 3	; June 18, 1994 prototype
