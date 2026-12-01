@@ -45,11 +45,12 @@ Size_of_Snd_driver2_guess = $690
 Size_of_Snd_Bank1 = $3EFC
 ; This particular bank has its contents aligned to the end
 
-REV_0610	= 0	; June 10, 1994 prototype
-REV_0612	= 1	; June 12, 1994 prototype
-REV_0618	= 2	; June 18, 1994 prototype
-REV_0619	= 3	; June 19, 1994 prototype
-REV_FINAL	= 4	; Final
+REV_0608	= 0	; June 8, 1994 prototype (checksum is inaccurate, skdisasm generates it wrong)
+REV_0610	= 1	; June 10, 1994 prototype
+REV_0612	= 2	; June 12, 1994 prototype
+REV_0618	= 3	; June 18, 1994 prototype
+REV_0619	= 4	; June 19, 1994 prototype
+REV_FINAL	= 5	; Final
 gameRevision	= REV_FINAL
 ; ---------------------------------------------------------------------------
 
@@ -1047,7 +1048,10 @@ VInt_16:
 
 VInt_1A:
 		bsr.w	Do_ControllerPal
+	if gameRevision<=REV_0608 ; line was added from 0610 onwards
+	else
 		move.w	(Ctrl_1).w,(Ctrl_1_title).w
+	endif
 		bsr.w	Process_Nem_Queue
 		tst.w	(Demo_timer).w
 		beq.w	+
@@ -1714,7 +1718,11 @@ Pause_Loop:
 		beq.s	Pause_NoSlowMo
 		btst	#button_A,(Ctrl_1_pressed).w
 		beq.s	Pause_ChkFrameAdvance	; branch if A isn't pressed
+	if gameRevision<=REV_0608
+		move.b	#GameMode_LevelSelect,(Game_mode).w	; set to level select
+	else	; 0610 onward
 		move.b	#GameMode_TitleScreen,(Game_mode).w	; set to title screen
+	endif
 		nop
 		bra.s	Pause_ResumeMusic
 ; ---------------------------------------------------------------------------
@@ -5302,7 +5310,10 @@ Pal_FillWhite:
 loc_3C76:
 		move.w	d1,(a0)+
 		dbf	d0,loc_3C76
+	if gameRevision<=REV_0608 ; line was added from 0610 onwards
+	else
 		clr.w	(Pal_fade_delay2).w
+	endif
 		rts
 ; End of function Pal_FillWhite
 
@@ -5329,9 +5340,12 @@ loc_3C8E:
 
 
 Pal_FromWhite:
+	if gameRevision<=REV_0608 ; code was added from 0610 onwards
+	else
 		subq.w	#1,(Pal_fade_delay2).w
 		bpl.s	locret_3CEE
 		move.w	#2,(Pal_fade_delay2).w
+	endif
 		moveq	#0,d0
 		lea	(Normal_palette).w,a0
 		lea	(Target_palette).w,a1
@@ -5366,6 +5380,36 @@ locret_3CEE:
 
 
 Pal_DecColor2:
+	if gameRevision<=REV_0608
+		move.w	(a1)+,d2
+		move.w	(a0),d3
+		cmp.w	d2,d3
+		beq.s	loc_3D04_0608
+		move.w	d3,d1
+		subi.w	#$200,d1
+		bcs.s	loc_3CF0_0608
+		cmp.w	d2,d1
+		bcs.s	loc_3CF0_0608
+		move.w	d1,(a0)+
+		rts
+		
+loc_3CF0_0608:
+		move.w	d3,d1
+		subi.w	#$20,d1
+		bcs.s	loc_3D00_0608
+		cmp.w	d2,d1
+		bcs.s	loc_3D00_0608
+		move.w	d1,(a0)+
+		rts
+		
+loc_3D00_0608:
+		subq.w	#2,(a0)+
+		rts
+
+loc_3D04_0608:
+		addq.w	#2,a0
+		rts
+	else	; 0610 onwards
 		move.b	(a1)+,d2
 		andi.b	#$E,d2
 		move.b	(a0),d3
@@ -5397,6 +5441,7 @@ loc_3D2A:
 		or.b	d5,d3
 		move.b	d3,(a0)+
 		rts
+	endif
 ; End of function Pal_DecColor2
 
 
@@ -6485,9 +6530,11 @@ Ani_TitleTailsPlane:
 
 
 S3_Level_Select_Code:
+	if gameRevision<=REV_0608 ; line was added from 0610 onwards
+	else
 		rts
-; ---------------------------------------------------------------------------
-		; unused
+	endif
+		; unused from 0610 onwards
 		lea	(LSelect3CodeDat).l,a1
 		move.w	(Level_select_cheat_counter).w,d0
 		adda.w	d0,a1
@@ -6766,7 +6813,10 @@ loc_539A:
 		jsr	(Render_Sprites).l
 		bsr.w	SKTitle_DeformBG
 		jsr	(Process_Kos_Module_Queue).l
+	if gameRevision<=REV_0608 ; line was added from 0610 onwards... the same version that dummied the routine out
+	else
 		bsr.w	S3_Level_Select_Code	; This routine is dummied out
+	endif
 		tst.l	(Dynamic_object_RAM+(object_size*2)).w
 		beq.s	loc_537C			; If menu object isn't loaded, branch
 		tst.w	(Demo_timer).w
@@ -6807,10 +6857,14 @@ loc_539A:
 		clr.b	(Collected_emeralds_array+6).w
 		clr.l	(Collected_special_ring_array).w
 		clr.l	(Save_pointer).w
+	if gameRevision<=REV_0608
+		rts
+	else	; 0610 onwards
 		tst.b	(Level_select_flag).w
 		beq.s	locret_546A
 		btst	#button_A,(Ctrl_1).w
 		beq.s	locret_546A
+	endif
 
 loc_5464:
 		move.b	#GameMode_LevelSelect,(Game_mode).w
@@ -8007,12 +8061,19 @@ loc_63B4:
 		move.w	d0,(Ring_count_P2).w
 		move.l	d0,(Timer_P2).w
 		move.b	d0,(Saved_status_secondary).w
+	if gameRevision<=REV_0608
+		cmpi.w	#$1600,(Current_zone_and_act).w
+		beq.s	loc_6404
+		cmpi.b	#$17,(Current_zone).w
+		beq.s	loc_6404
+	else	; 0610 onwards
 		cmpi.w	#$1600,(Current_zone_and_act).w
 		beq.s	loc_6400
 		cmpi.w	#$1700,(Current_zone_and_act).w
 		beq.s	loc_6400
 		cmpi.w	#$1701,(Current_zone_and_act).w
 		beq.s	loc_6404
+	endif
 		cmpi.b	#$16,(Current_zone).w
 		bhs.s	loc_63FC
 		cmpi.b	#$13,(Current_zone).w
@@ -8942,7 +9003,11 @@ word_6EBA:
 		dc.w   $7E0, $FFFF
 word_6EC2:
 		dc.w   $700, $4100
+	if gameRevision<=REV_0608
+		dc.w   $360, $FFFF
+	else	; 0610 onwards
 		dc.w  $8360, $FFFF
+	endif
 ; ---------------------------------------------------------------------------
 
 DynamicWaterHeight_Null:
@@ -10339,7 +10404,13 @@ locret_7D12:
 ; ---------------------------------------------------------------------------
 
 LevelSelect_SpecialStageCheck:
-	if gameRevision<=REV_0612
+	if gameRevision<=REV_0608
+		tst.b	0
+		bne.s	LevelSelect_SpecialStage
+		move.b	#0,(Blue_spheres_menu_flag).w
+		move.b	#GameMode_BlueSpheresTitle,(Game_mode).w
+		rts
+	elseif gameRevision<=REV_0612	; 0610 onwards
 		move.b	#0,(Blue_spheres_menu_flag).w
 		move.b	#GameMode_BlueSpheresTitle,(Game_mode).w
 		rts
@@ -10392,6 +10463,8 @@ LevelSelect_Return:
 ; ---------------------------------------------------------------------------
 
 LevelSelect_CheckKnuckles:
+	if gameRevision<=REV_0608	; code was added in 0610
+	else
 		tst.w	(Debug_cheat_flag).w
 		bne.s	loc_7DBA
 		cmpi.w	#3,(Player_mode).w		; Are we Knuckles?
@@ -10425,6 +10498,7 @@ loc_7DAC:
 		beq.s	LevelSelect_DenySelection	; If so, branch and deny entry
 
 loc_7DBA:
+	endif
 		tst.w	(SK_alone_flag).w	; Are we playing S3K and not S&K?
 		beq.s	LevelSelect_StartZone	; If so, branch
 		; This here stops you from accessing S3 zones in S&K
@@ -10539,6 +10613,14 @@ loc_7EE4:
 		beq.s	loc_7EF8
 		move.w	(Sound_test_sound).w,d0
 		jsr	(Play_Music).l
+	if gameRevision<=REV_0608 ; code was removed from 0610 onwards
+		lea	(DebugCodeDat).l,a0
+		lea	(AllEmeraldsCodeDat).l,a2
+		lea	(Debug_cheat_flag).w,a1
+		moveq	#1,d2
+		bra.w	CheckCheats
+	else
+	endif
 
 loc_7EF8:
 		btst	#button_B,d1
@@ -10770,6 +10852,67 @@ LevSel_MappingOffsets:
 		dc.w planeLocH28($16,$10)
 		dc.w planeLocH28($16,$13)
 		dc.w planeLocH28($16,$16)
+		
+; =============== S U B R O U T I N E =======================================
+
+	if gameRevision<=REV_0608 ; code was removed from 0610 onwards
+CheckCheats:
+		move.w	(Level_select_cheat_counter).w,d0
+		adda.w	d0,a0
+		move.w	(Sound_test_sound).w,d0
+		cmp.b	(a0),d0
+		bne.s	loc_8076_0608
+		addq.w	#1,(Level_select_cheat_counter).w
+		tst.b	1(a0)
+		bne.s	loc_807C_0608
+		move.w	#(1<<8)|1,(a1)
+		moveq	#signextendB(sfx_RingRight),d0
+		jsr	(Play_SFX).l
+
+loc_8076_0608:
+		move.w	#0,(Level_select_cheat_counter).w
+
+loc_807C_0608:
+		move.w	(Debug_mode_cheat_counter).w,d0
+		adda.w	d0,a2
+		move.w	(Sound_test_sound).w,d0
+		cmp.b	(a2),d0
+		bne.s	loc_80B6_0608
+		addq.w	#1,(Debug_mode_cheat_counter).w
+		tst.b	1(a2)
+		bne.s	locret_80BC_0608
+		tst.w	d2
+		bne.s	loc_80A8_0608
+		move.b	#$F,(Continue_count).w
+		moveq	#signextendB(mus_Continue),d0
+		jsr	(Play_Music).l
+		bra.s	loc_80B6_0608
+; ---------------------------------------------------------------------------
+
+loc_80A8_0608:
+		move.b	#7,(Chaos_emerald_count).w
+		moveq	#signextendB(mus_Emerald),d0
+		jsr	(Play_Music).l
+
+loc_80B6_0608:
+		move.w	#0,(Debug_mode_cheat_counter).w
+
+locret_80BC_0608:
+		rts
+; End of function CheckCheats
+
+; ---------------------------------------------------------------------------
+S2LevelSelectCodeDat:
+		dc.b  $19, $65,   9, $17,   0
+S2ContinueCodeDat:
+		dc.b    1,   1,   2,   4,   0
+DebugCodeDat:
+		dc.b    1,   3,   5,   7,   0
+AllEmeraldsCodeDat:
+		dc.b    2,   4,   6,   8,   0
+	else
+	endif
+		
 LevelSelectText:
 		levselstr "ANGEL ISLAND"
 		levselstr "HYDROCITY"
@@ -10855,7 +10998,10 @@ loc_82A6:
 		move.l	#vdpComm(tiles_to_bytes($000),VRAM,WRITE),(VDP_control_port).l
 		lea	(ArtNem_SStageLayout).l,a0
 		bsr.w	Nem_Decomp
+	if gameRevision<=REV_0608 ; line was moved here from 0610 onwards
+	else
 		bsr.w	sub_85B0
+	endif
 		lea	(RAM_start+$5500).l,a1
 		lea	(MapEni_SStageLayout).l,a0
 		move.w	#make_art_tile($000,0,0),d0
@@ -10911,6 +11057,10 @@ loc_82A6:
 		moveq	#64-1,d1
 		moveq	#32-1,d2
 		jsr	(Plane_Map_To_VRAM).l
+	if gameRevision<=REV_0608 ; line was moved above from 0610 onwards
+		bsr.w	sub_85B0
+	else
+	endif
 		lea	(SStageKos_PerspectiveMaps).l,a0
 		lea	(RAM_start).l,a1
 		bsr.w	Kos_Decomp
@@ -11161,6 +11311,17 @@ loc_86E6:
 loc_8716:
 		lea	(RAM_start).l,a2
 		move.b	(a4)+,d0
+	if gameRevision<=REV_0608
+		andi.w	#$3F,d0
+		moveq	#0,d1
+		move.b	(a2,d0.w),d1
+		add.w	d1,(Special_stage_rings_left).w
+		moveq	#0,d1
+		move.b	$40(a2,d0.w),d1
+		add.w	d1,(Blue_spheres_difficulty).w
+		lsl.w	#8,d0
+		addi.w	#$80,d0
+	else	; 0610 onwards
 		andi.w	#$7F,d0
 		moveq	#0,d1
 		move.b	(a2,d0.w),d1
@@ -11171,6 +11332,7 @@ loc_8716:
 		add.w	d1,(Blue_spheres_difficulty).w
 		lea	$80(a2),a2
 		lsl.w	#8,d0
+	endif
 		lea	(a2,d0.w),a2
 		move.w	(a1)+,d3
 		move.w	(a1)+,d4
@@ -12395,7 +12557,11 @@ loc_97EE:
 
 loc_9822:
 		cmpi.b	#4,d2
+	if gameRevision<=REV_0608
+		bne.s	locret_98AE
+	else	; 0610 onwards
 		bne.w	locret_98AE
+	endif
 		bsr.w	Find_SStageCollisionResponseSlot
 		bne.s	loc_9838
 		move.b	#1,(a2)
@@ -12412,9 +12578,12 @@ loc_9838:
 loc_984C:
 		addi.w	#1,(Special_stage_ring_count).w
 		bset	#7,(Special_stage_extra_life_flags).w
+	if gameRevision<=REV_0608 ; code was added from 0610 onwards
+	else
 		moveq	#signextendB(sfx_RingRight),d0
 		tst.b	(Blue_spheres_stage_flag).w
 		bne.s	loc_98A6
+	endif
 		cmpi.w	#50,(Special_stage_ring_count).w
 		blo.s	loc_987E
 		bset	#0,(Special_stage_extra_life_flags).w
@@ -15788,6 +15957,13 @@ loc_C190:
 		moveq	#bytesToWcnt(SRAM_SKgame_size),d0
 		move.w	#$4244,d1		; RAM integrity value for save game data
 		jsr	Get_From_SRAM(pc)
+		
+	if gameRevision<=REV_0608
+		beq.w	loc_C256
+		lea	SaveData_GameDefault(pc),a0
+		lea	(Saved_data).w,a1
+		moveq	#$28,d0
+	else	; 0610 onwards
 		bne.s	loc_C1C0		; If the data read was not successful, branch
 		lea	(Saved_data).w,a0
 		moveq	#8-1,d0
@@ -15803,6 +15979,7 @@ loc_C1C0:
 		lea	(Saved_data).w,a1
 		moveq	#bytesToWcnt(($A*8)+2),d0
 
+	endif
 loc_C1CA:
 		move.w	(a0)+,(a1)+
 		dbf	d0,loc_C1CA			; Write default game data
@@ -16475,6 +16652,70 @@ loc_C8BE:
 		addi.w	#$1A,d7
 		lea	next_SaveSlot(a0),a0
 		dbf	d6,loc_C8B2
+
+	if gameRevision<=REV_0608 ; code was removed from 0610 onwards
+		lea	Map_DataSelect_Player_LivesContinues(pc),a2
+		lea	(Dynamic_object_RAM+object_size).w,a3
+		move.w	#VRAM_Plane_A_Name_Table+$1220,d7
+		lea	(Saved_data).w,a0
+		moveq	#7,d6
+
+loc_C8AC_0608:
+		move.w	$34(a3),d0
+		bne.s	loc_C8B4
+		moveq	#1,d0
+
+loc_C8B4:
+		tst.b	(a0)
+		bpl.s	loc_C8BA
+		moveq	#0,d0
+
+loc_C8BA:
+		lsl.w	#5,d0
+		movea.l	a2,a1
+		adda.w	d0,a1
+		move.w	d7,d0
+		bsr.w	sub_C87E
+		moveq	#2,d1
+		moveq	#4,d2
+		jsr	(Plane_Map_To_VRAM_2).l
+		tst.b	(a0)
+		bpl.s	loc_C8EC_0608
+		lea	word_DB08(pc),a1
+		move.w	d7,d0
+		addq.w	#6,d0
+		bsr.w	sub_C87E
+		moveq	#1,d1
+		moveq	#4,d2
+		jsr	(Plane_Map_To_VRAM_2).l
+		bra.s	loc_C922_0608
+
+loc_C8EC_0608:
+		move.b	$3E(a3),d0
+		jsr	sub_CA14(pc)
+		move.w	d7,d0
+		addq.w	#6,d0
+		bsr.w	sub_C87E
+		moveq	#1,d1
+		moveq	#1,d2
+		jsr	(Plane_Map_To_VRAM_2).l
+		move.b	$3F(a3),d0
+		jsr	sub_CA14(pc)
+		move.w	d7,d0
+		addi.w	#$306,d0
+		bsr.w	sub_C87E
+		moveq	#1,d1
+		moveq	#1,d2
+		jsr	(Plane_Map_To_VRAM_2).l
+
+loc_C922_0608:
+		addi.w	#$1A,d7
+		lea	$A(a0),a0
+		lea	$4A(a3),a3
+		dbf	d6,loc_C8AC_0608
+	else
+	endif		
+
 		lea	(Dynamic_object_RAM+object_size).w,a3	; load the first save slot object
 		move.w	#VRAM_Plane_A_Name_Table+$A20,d7
 		lea	(Saved_data).w,a0
@@ -16531,7 +16772,11 @@ loc_C94C:
 		lea	next_SaveSlot(a0),a0
 		lea	next_object(a3),a3
 		dbf	d3,loc_C8E6
+	if gameRevision<=REV_0608
+		rts
+	else	; 0610 onwards
 		bra.s	loc_C97A
+	endif
 ; ---------------------------------------------------------------------------
 ; shows level number 1-14
 ; NOTE: $FF acts as zero
@@ -16553,6 +16798,8 @@ DataSelect_Zone_Nums:
 		dc.b    1,   4	; 14
 ; ---------------------------------------------------------------------------
 
+	if gameRevision<=REV_0608 ; code was added from 0610 onwards
+	else
 loc_C97A:
 		lea	Map_DataSelect_Player_LivesContinues(pc),a2
 		lea	(Dynamic_object_RAM+object_size).w,a3
@@ -16615,6 +16862,7 @@ loc_CA02:
 		lea	next_object(a3),a3
 		dbf	d6,loc_C98C
 		rts
+	endif
 
 ; =============== S U B R O U T I N E =======================================
 
@@ -22839,48 +23087,84 @@ loc_1126E:
 ; ---------------------------------------------------------------------------
 
 loc_11276:
+	if gameRevision<=REV_0608
+		btst	#button_up,(Ctrl_1_logical).w
+		beq.s	loc_112B0
+		move.b	#7,anim(a0)
+	else	; 0610 onwards
 		btst	#button_down,(Ctrl_1_logical).w
 		beq.s	loc_112B0
 		move.b	#8,anim(a0)
+	endif
 		addq.b	#1,scroll_delay_counter(a0)
 		cmpi.b	#120,scroll_delay_counter(a0)
 		blo.s	loc_112F0
 		move.b	#120,scroll_delay_counter(a0)
 		tst.b	(Reverse_gravity_flag).w
 		bne.s	loc_112A6
+	if gameRevision<=REV_0608
+		cmpi.w	#$C8,(a5)
+		beq.s	loc_112FC
+		addq.w	#2,(a5)
+	else	; 0610 onwards
 		cmpi.w	#8,(a5)
 		beq.s	loc_112FC
 		subq.w	#2,(a5)
+	endif
 		bra.s	loc_112FC
 ; ---------------------------------------------------------------------------
 
 loc_112A6:
+	if gameRevision<=REV_0608
+		cmpi.w	#$18,(a5)
+		beq.s	loc_112FC
+		subq.w	#2,(a5)
+	else	; 0610 onwards
 		cmpi.w	#$D8,(a5)
 		beq.s	loc_112FC
 		addq.w	#2,(a5)
+	endif
 		bra.s	loc_112FC
 ; ---------------------------------------------------------------------------
 
 loc_112B0:
+	if gameRevision<=REV_0608
+		btst	#button_down,(Ctrl_1_held_logical).w
+		beq.s	loc_112EA
+		move.b	#8,anim(a0)
+	else	; 0610 onwards
 		btst	#button_up,(Ctrl_1_held_logical).w
 		beq.s	loc_112EA
 		move.b	#7,anim(a0)
+	endif
 		addq.b	#1,scroll_delay_counter(a0)
 		cmpi.b	#120,scroll_delay_counter(a0)
 		blo.s	loc_112F0
 		move.b	#120,scroll_delay_counter(a0)
 		tst.b	(Reverse_gravity_flag).w
 		bne.s	loc_112E0
+	if gameRevision<=REV_0608
+		cmpi.w	#8,(a5)
+		beq.s	loc_112FC
+		subq.w	#2,(a5)
+	else	; 0610 onwards
 		cmpi.w	#$C8,(a5)
 		beq.s	loc_112FC
 		addq.w	#2,(a5)
+	endif
 		bra.s	loc_112FC
 ; ---------------------------------------------------------------------------
 
 loc_112E0:
+	if gameRevision<=REV_0608
+		cmpi.w	#$D8,(a5)
+		beq.s	loc_112FC
+		addq.w	#2,(a5)
+	else	; 0610 onwards
 		cmpi.w	#$18,(a5)
 		beq.s	loc_112FC
 		subq.w	#2,(a5)
+	endif
 		bra.s	loc_112FC
 ; ---------------------------------------------------------------------------
 
@@ -26857,8 +27141,11 @@ loc_13CD2:
 		bne.s	loc_13D42
 		or.w	d0,d1
 		bne.s	loc_13D42
+	if gameRevision<=REV_0608 ; code was added from 0610 onwards
+	else
 		cmpi.b	#6,(Player_1+routine).w
 		bhs.s	loc_13D42
+	endif
 		move.w	#6,(Tails_CPU_routine).w
 		move.b	#0,object_control(a0)
 		move.b	#0,anim(a0)
@@ -27068,8 +27355,11 @@ loc_13F28:
 		move.w	#0,(Tails_CPU_flight_timer).w
 
 loc_13F2E:
+	if gameRevision<=REV_0608 ; line was added from 0610 onwards
+	else
 		btst	#Status_OnObj,status(a0)
 		beq.s	locret_13F3E
+	endif
 		movea.w	interact(a0),a3
 		move.w	(a3),(Tails_CPU_interact).w
 
@@ -28089,48 +28379,84 @@ loc_14A98:
 ; ---------------------------------------------------------------------------
 
 loc_14AA0:
+	if gameRevision<=REV_0608
+		btst	#button_up,(Ctrl_2_held_logical).w
+		beq.s	loc_14ADA
+		move.b	#7,anim(a0)
+	else	; 0610 onwards
 		btst	#button_down,(Ctrl_2_held_logical).w
 		beq.s	loc_14ADA
 		move.b	#8,anim(a0)
+	endif
 		addq.b	#1,scroll_delay_counter(a0)
 		cmpi.b	#2*60,scroll_delay_counter(a0)
 		blo.s	loc_14B1A
 		move.b	#2*60,scroll_delay_counter(a0)
 		tst.b	(Reverse_gravity_flag).w
 		bne.s	loc_14AD0
+	if gameRevision<=REV_0608
+		cmpi.w	#$C8,(a5)
+		beq.s	loc_14B26
+		addq.w	#2,(a5)
+	else	; 0610 onwards
 		cmpi.w	#8,(a5)
 		beq.s	loc_14B26
 		subq.w	#2,(a5)
+	endif
 		bra.s	loc_14B26
 ; ---------------------------------------------------------------------------
 
 loc_14AD0:
+	if gameRevision<=REV_0608
+		cmpi.w	#$18,(a5)
+		beq.s	loc_14B26
+		subq.w	#2,(a5)
+	else	; 0610 onwards
 		cmpi.w	#$D8,(a5)
 		beq.s	loc_14B26
 		addq.w	#2,(a5)
+	endif
 		bra.s	loc_14B26
 ; ---------------------------------------------------------------------------
 
 loc_14ADA:
+	if gameRevision<=REV_0608
+		btst	#button_down,(Ctrl_2_logical).w
+		beq.s	loc_14B14
+		move.b	#8,anim(a0)
+	else	; 0610 onwards
 		btst	#button_up,(Ctrl_2_logical).w
 		beq.s	loc_14B14
 		move.b	#7,anim(a0)
+	endif
 		addq.b	#1,scroll_delay_counter(a0)
 		cmpi.b	#2*60,scroll_delay_counter(a0)
 		blo.s	loc_14B1A
 		move.b	#2*60,scroll_delay_counter(a0)
 		tst.b	(Reverse_gravity_flag).w
 		bne.s	loc_14B0A
+	if gameRevision<=REV_0608
+		cmpi.w	#8,(a5)
+		beq.s	loc_14B26
+		subq.w	#2,(a5)
+	else	; 0610 onwards
 		cmpi.w	#$C8,(a5)
 		beq.s	loc_14B26
 		addq.w	#2,(a5)
+	endif
 		bra.s	loc_14B26
 ; ---------------------------------------------------------------------------
 
 loc_14B0A:
+	if gameRevision<=REV_0608
+		cmpi.w	#$D8,(a5)
+		beq.s	loc_14B26
+		addq.w	#2,(a5)
+	else	; 0610 onwards
 		cmpi.w	#$18,(a5)
 		beq.s	loc_14B26
 		subq.w	#2,(a5)
+	endif
 		bra.s	loc_14B26
 ; ---------------------------------------------------------------------------
 
@@ -32117,48 +32443,84 @@ loc_1728C:
 ; ---------------------------------------------------------------------------
 
 loc_172A8:
+	if gameRevision<=REV_0608
+		btst	#button_up,(Ctrl_1_held_logical).w
+		beq.s	loc_172E2
+		move.b	#7,anim(a0)
+	else	; 0610 onwards
 		btst	#button_down,(Ctrl_1_held_logical).w
 		beq.s	loc_172E2
 		move.b	#8,anim(a0)
+	endif
 		addq.b	#1,scroll_delay_counter(a0)
 		cmpi.b	#2*60,scroll_delay_counter(a0)
 		blo.s	loc_17322
 		move.b	#2*60,scroll_delay_counter(a0)
 		tst.b	(Reverse_gravity_flag).w
 		bne.s	loc_172D8
+	if gameRevision<=REV_0608
+		cmpi.w	#$C8,(a5)
+		beq.s	loc_1732E
+		addq.w	#2,(a5)
+	else	; 0610 onwards
 		cmpi.w	#8,(a5)
 		beq.s	loc_1732E
 		subq.w	#2,(a5)
+	endif
 		bra.s	loc_1732E
 ; ---------------------------------------------------------------------------
 
 loc_172D8:
+	if gameRevision<=REV_0608
+		cmpi.w	#$18,(a5)
+		beq.s	loc_1732E
+		subq.w	#2,(a5)
+	else	; 0610 onwards
 		cmpi.w	#$D8,(a5)
 		beq.s	loc_1732E
 		addq.w	#2,(a5)
+	endif
 		bra.s	loc_1732E
 ; ---------------------------------------------------------------------------
 
 loc_172E2:
+	if gameRevision<=REV_0608
+		btst	#button_down,(Ctrl_1_logical).w
+		beq.s	loc_1731C
+		move.b	#8,anim(a0)
+	else	; 0610 onwards
 		btst	#button_up,(Ctrl_1_logical).w
 		beq.s	loc_1731C
 		move.b	#7,anim(a0)
+	endif
 		addq.b	#1,scroll_delay_counter(a0)
 		cmpi.b	#2*60,scroll_delay_counter(a0)
 		blo.s	loc_17322
 		move.b	#2*60,scroll_delay_counter(a0)
 		tst.b	(Reverse_gravity_flag).w
 		bne.s	loc_17312
+	if gameRevision<=REV_0608
+		cmpi.w	#8,(a5)
+		beq.s	loc_1732E
+		subq.w	#2,(a5)
+	else	; 0610 onwards
 		cmpi.w	#$C8,(a5)
 		beq.s	loc_1732E
 		addq.w	#2,(a5)
+	endif
 		bra.s	loc_1732E
 ; ---------------------------------------------------------------------------
 
 loc_17312:
+	if gameRevision<=REV_0608
+		cmpi.w	#$D8,(a5)
+		beq.s	loc_1732E
+		addq.w	#2,(a5)
+	else	; 0610 onwards
 		cmpi.w	#$18,(a5)
 		beq.s	loc_1732E
 		subq.w	#2,(a5)
+	endif
 		bra.s	loc_1732E
 ; ---------------------------------------------------------------------------
 
@@ -32678,7 +33040,11 @@ Knux_Jump:
 loc_17732:
 		addi.b	#$80,d0
 		movem.l	a4-a6,-(sp)
+	if gameRevision<=REV_0608
+		bsr.w	CalcRoomOverHead
+	else	; 0610 onwards
 		jsr	(CalcRoomOverHead).l
+	endif
 		movem.l	(sp)+,a4-a6
 		cmpi.w	#6,d1
 		blt.w	locret_177E0
@@ -32975,7 +33341,11 @@ loc_17A62:
 		bset	#Status_Push,(Gliding_collision_flags).w
 
 loc_17A7A:
+	if gameRevision<=REV_0608
+		bsr.w	CheckRightWallDist
+	else	; 0610 onwards
 		jsr	(CheckRightWallDist).l
+	endif
 		tst.w	d1
 		bpl.s	loc_17A94
 		add.w	d1,x_pos(a0)
@@ -41747,8 +42117,11 @@ loc_1E0A2:
 		beq.s	loc_1E0D0
 		cmpi.b	#2,anim(a1)
 		beq.s	sub_1E0C2
+	if gameRevision<=REV_0608 ; code was added from 0610 onwards
+	else
 		cmpi.b	#9,anim(a1)
 		beq.s	sub_1E0C2
+	endif
 		move.w	#1,anim(a1)
 ; End of function SolidObjectFull_Offset_1P
 
@@ -46717,8 +47090,12 @@ sub_220C2:
 		bpl.w	loc_22190
 		cmpi.b	#4,routine(a1)
 		bhs.w	loc_22190
+	if gameRevision<=REV_0608 ; line was added from 0610 onwards
+		andi.b	#button_A_mask|button_B_mask|button_C_mask,d0
+	else
 		move.b	d0,d1
 		andi.b	#button_A_mask|button_B_mask|button_C_mask,d1
+	endif
 		beq.w	loc_221EC
 		clr.b	object_control(a1)
 		clr.b	(a2)
@@ -46782,7 +47159,8 @@ loc_22190:
 
 ; =============== S U B R O U T I N E =======================================
 
-
+	if gameRevision<=REV_0608 ; code was added from 0610 onwards
+	else
 sub_2219E:
 		cmpa.w	#Player_1,a1
 		bne.s	locret_221E0
@@ -46829,11 +47207,15 @@ byte_221E2:
 		dc.b 0
 		even
 ; ---------------------------------------------------------------------------
+	endif
 
 loc_221EC:
 		tst.w	$30(a0)
 		bne.s	loc_22258
+	if gameRevision<=REV_0608 ; line was added from 0610 onwards
+	else
 		bsr.s	sub_2219E
+	endif
 		move.w	x_pos(a0),x_pos(a1)
 		move.w	y_pos(a0),y_pos(a1)
 		addi.w	#$14,y_pos(a1)
@@ -61633,7 +62015,11 @@ Child6_DifficultyChicken:
 loc_2CD3C:
 		move.l	#loc_2CD6E,(a0)
 		move.l	#Map_Animals1,mappings(a0)
+	if gameRevision<=REV_0608
+		move.w	#make_art_tile(ArtTile_BlueSphere_Difficulty+$13C,1,0),art_tile(a0)
+	else	; 0610 onwards
 		move.w	#make_art_tile(ArtTile_BlueSphere_Difficulty+$141,1,0),art_tile(a0)
+	endif
 		lea	word_2CD5E(pc),a1
 		bsr.w	sub_2CE76
 		jmp	(sub_6001E).l
@@ -61642,7 +62028,11 @@ word_2CD5E:
 		dc.w    $C0,   $A0
 		dc.w    $A8,   $C8
 		dc.w    $D0,   $B8
+	if gameRevision<=REV_0608
+		dc.w    $E8,   $D0
+	else	; 0610 onwards
 		dc.w    $D8,   $D0
+	endif
 ; ---------------------------------------------------------------------------
 
 loc_2CD6E:
@@ -61675,7 +62065,11 @@ Child6_DifficultySquirrel:
 loc_2CDB0:
 		move.l	#loc_2CDEA,(a0)
 		move.l	#Map_Animals2,mappings(a0)
+	if gameRevision<=REV_0608
+		move.w	#make_art_tile(ArtTile_BlueSphere_Difficulty+$14A,1,0),art_tile(a0)
+	else	; 0610 onwards
 		move.w	#make_art_tile(ArtTile_BlueSphere_Difficulty+$14F,1,0),art_tile(a0)
+	endif
 		bset	#0,render_flags(a0)
 		lea	word_2CDDA(pc),a1
 		bsr.w	sub_2CE76
@@ -61722,7 +62116,11 @@ Child6_DifficultyRabbit:
 loc_2CE42:
 		move.l	#loc_2CDEA,(a0)
 		move.l	#Map_Animals5,mappings(a0)
+	if gameRevision<=REV_0608
+		move.w	#make_art_tile(ArtTile_BlueSphere_Difficulty+$15C,1,0),art_tile(a0)
+	else	; 0610 onwards
 		move.w	#make_art_tile(ArtTile_BlueSphere_Difficulty+$161,1,0),art_tile(a0)
+	endif
 		lea	word_2CE66(pc),a1
 		bsr.w	sub_2CE76
 		move.w	y_pos(a0),$3A(a0)
@@ -62090,6 +62488,9 @@ loc_2D436:
 		subi.w	#20,d0
 		divu.w	#15,d0
 		ext.l	d0
+	if gameRevision<=REV_0608
+		divu.w	#3,d0
+	else	; 0610 onwards
 		moveq	#2,d2
 		tst.w	(SK_alone_flag).w
 		bne.s	loc_2D454
@@ -62097,6 +62498,7 @@ loc_2D436:
 
 loc_2D454:
 		divu.w	d2,d0
+	endif
 		swap	d0
 		tst.w	d0
 		beq.s	loc_2D474
@@ -62125,6 +62527,9 @@ loc_2D47E:
 		subi.w	#20,d0
 		divu.w	#15,d0
 		ext.l	d0
+	if gameRevision<=REV_0608
+		divu.w	#3,d0
+	else	; 0610 onwards
 		moveq	#2,d2
 		tst.w	(SK_alone_flag).w
 		bne.s	loc_2D4AE
@@ -62132,6 +62537,7 @@ loc_2D47E:
 
 loc_2D4AE:
 		divu.w	d2,d0
+	endif
 		swap	d0
 		tst.w	d0
 		beq.s	loc_2D4CA
@@ -62267,6 +62673,11 @@ loc_2D5F2:
 		move.w	#make_art_tile(ArtTile_Shield,0,1),art_tile(a0)
 		move.w	#0,priority(a0)
 		move.l	#loc_2D612,(a0)
+	if gameRevision<=REV_0608 ; code was added from 0610 onwards
+		st	(SRAM_mask_interrupts_flag).w
+		jsr	(SaveGame_LivesContinues).l
+	else
+	endif
 
 loc_2D612:
 		moveq	#$10,d1
@@ -62348,6 +62759,8 @@ loc_2D6C8:
 		lea	(ArtKosM_TitleCardRedAct).l,a1
 		move.w	#tiles_to_bytes($500),d2
 		jsr	(Queue_Kos_Module).l
+	if gameRevision<=REV_0608 ; code was added from 0610 onwards
+	else
 		lea	(ArtKosM_TitleCardSKZone).l,a1
 		tst.w	(SK_alone_flag).w
 		bne.s	loc_2D6EA
@@ -62356,6 +62769,7 @@ loc_2D6C8:
 loc_2D6EA:
 		move.w	#tiles_to_bytes($510),d2
 		jsr	(Queue_Kos_Module).l
+	endif
 		lea	(ArtKosM_TitleCardNum2).l,a1
 		cmpi.w	#$1600,(Current_zone_and_act).w
 		beq.s	loc_2D716
@@ -63685,8 +64099,11 @@ loc_2E540:
 ; ---------------------------------------------------------------------------
 
 loc_2E570:
+	if gameRevision<=REV_0608 ; code was added from 0610 onwards
+	else
 		tst.w	(SK_alone_flag).w
 		bne.s	loc_2E58C
+	endif
 		cmpi.b	#4,(Special_stage_zone_and_act).w
 		beq.s	loc_2E586
 		cmpi.b	#7,(Special_stage_zone_and_act).w
@@ -81239,7 +81656,10 @@ loc_3D12A:
 		bne.s	loc_3D1AC
 		move.b	#$E,anim(a1)
 		move.b	#$C1,object_control(a1)
+	if gameRevision<=REV_0608 ; line was added from 0610 onwards
+	else
 		clr.b	spin_dash_flag(a1)
+	endif
 		moveq	#0,d0
 		move.b	d0,status(a1)
 		move.w	d0,x_vel(a1)
@@ -82854,7 +83274,8 @@ loc_3E58A:
 
 ; =============== S U B R O U T I N E =======================================
 
-
+	if gameRevision<=REV_0608 ; code was added from 0610 onwards
+	else
 sub_3E598:
 		cmpa.w	#Player_1,a1
 		bne.s	locret_3E5E6
@@ -82907,9 +83328,13 @@ byte_3E5E8:
 		dc.b button_up_mask
 		even
 ; ---------------------------------------------------------------------------
+	endif
 
 loc_3E5F2:
+	if gameRevision<=REV_0608 ; line was added from 0610 onwards
+	else
 		bsr.s	sub_3E598
+	endif
 		btst	#button_left+8,d0
 		beq.s	loc_3E600
 		bset	#Status_Facing,status(a1)
@@ -83022,7 +83447,11 @@ Obj_MHZCurledVine:
 		ori.b	#4,render_flags(a1)
 		move.w	#$280,priority(a1)
 		move.b	#$40,width_pixels(a1)
+	if gameRevision<=REV_0608
+		move.b	#$20,height_pixels(a1)
+	else	; 0610 onwards
 		move.b	#$30,height_pixels(a1)
+	endif
 		bset	#6,render_flags(a1)
 		move.w	#8,mainspr_childsprites(a1)
 		move.l	#$FFF40000,$32(a0)
@@ -85083,8 +85512,11 @@ loc_40042:
 		add.w	d2,d0
 		cmp.w	d3,d0
 		bhs.s	loc_40078
+	if gameRevision<=REV_0608 ; code was added from 0610 onwards
+	else
 		tst.b	object_control(a1)
 		bne.s	loc_40078
+	endif
 		cmpi.b	#4,routine(a1)
 		bhs.s	loc_40078
 		btst	#Status_InAir,status(a1)
@@ -85204,8 +85636,11 @@ loc_401AC:
 		addi.w	#$33,d0
 		cmpi.w	#$40,d0
 		bhs.s	loc_401DA
+	if gameRevision<=REV_0608 ; code was added from 0610 onwards
+	else
 		tst.b	object_control(a1)
 		bne.s	loc_401DA
+	endif
 		btst	#Status_InAir,status(a1)
 		bne.s	loc_401E6
 
@@ -88550,7 +88985,10 @@ loc_42E00:
 		move.b	#4,width_pixels(a1)
 		move.b	#4,height_pixels(a1)
 		move.b	#$98,collision_flags(a1)
+	if gameRevision<=REV_0608 ; line was added from 0610 onwards
+	else
 		bset	#3,$2B(a1)
+	endif
 		move.b	#1,mapping_frame(a1)
 		move.w	#$200,x_vel(a1)
 		move.w	#$200,y_vel(a1)
@@ -92032,13 +92470,20 @@ sub_45E6E:
 		bne.s	loc_45E82
 		btst	d6,status(a0)
 		beq.w	locret_45F0E
+	if gameRevision<=REV_0608
+		move.w	#-$100,(a3)
+	else	; 0610 onwards
 		move.w	#$100,(a3)
+	endif
 		bra.w	locret_45F0E
 ; ---------------------------------------------------------------------------
 
 loc_45E82:
+	if gameRevision<=REV_0608 ; code was added from 0610 onwards
+	else
 		tst.b	(a3)
 		bmi.s	loc_45E90
+	endif
 		btst	d6,status(a0)
 		bne.s	loc_45E90
 		clr.b	(a3)
@@ -92046,7 +92491,10 @@ loc_45E82:
 ; ---------------------------------------------------------------------------
 
 loc_45E90:
+	if gameRevision<=REV_0608 ; line was added from 0610 onwards
+	else
 		st	(a3)
+	endif
 		clr.w	x_vel(a1)
 		clr.w	ground_vel(a1)
 		clr.b	$3D(a1)
@@ -92156,7 +92604,11 @@ locret_45FB6:
 ; ---------------------------------------------------------------------------
 
 loc_45FB8:
+	if gameRevision<=REV_0608
+		move.w	#-1,(a3)
+	else	; 0610 onwards
 		move.w	#$1FF,(a3)
+	endif
 		moveq	#0,d1
 		move.w	x_pos(a1),d0
 		sub.w	x_pos(a0),d0
@@ -92171,8 +92623,11 @@ loc_45FCC:
 ; ---------------------------------------------------------------------------
 
 loc_45FD6:
+	if gameRevision<=REV_0608 ; code was added from 0610 onwards
+	else
 		tst.b	(a3)
 		bmi.s	loc_45FE4
+	endif
 		btst	d6,status(a0)
 		bne.s	loc_45FE4
 		clr.b	(a3)
@@ -92180,7 +92635,10 @@ loc_45FD6:
 ; ---------------------------------------------------------------------------
 
 loc_45FE4:
+	if gameRevision<=REV_0608 ; line was added from 0610 onwards
+	else
 		st	(a3)
+	endif
 		clr.w	x_vel(a1)
 		clr.w	ground_vel(a1)
 		clr.b	spin_dash_flag(a1)
@@ -97147,7 +97605,10 @@ sub_4A384:
 		beq.s	loc_4A3AC
 		subq.w	#1,d1
 		bcs.s	loc_4A3AC
+	if gameRevision<=REV_0608 ; line was added from 0610 onwards
+	else
 		moveq	#0,d0
+	endif
 		move.w	a1,d0
 		jmp	(loc_61100).l
 ; ---------------------------------------------------------------------------
@@ -98784,7 +99245,11 @@ byte_4B688:
 		dc.b    0
 		dc.b    0
 		dc.b  $1E
+	if gameRevision<=REV_0608
+		dc.b  $54
+	else	; 0610 onwards
 		dc.b  $40
+	endif
 		dc.b  $80
 		dc.b    3
 		dc.b  $28
@@ -100485,8 +100950,24 @@ BlueSpheresTitle:
 		jsr	(Pal_FadeToBlack).l
 		bsr.w	sub_4C8E4
 		bsr.w	sub_4CCA6
+		
+	if gameRevision<=REV_0608 ; code was moved to sub_4CB1A from 0610 onwards
+		lea	(Pal_SpheresTitle_2).l,a1
+		tst.b	(Blue_spheres_mode).w
+		beq.s	loc_4C82C_0608
+		lea	(Pal_SpheresTitle_1).l,a1
+		
+loc_4C82C_0608:
 		lea	(Target_palette).w,a2
+		moveq	#$3F,d0
+		
+loc_4C832_0608:
+		move.w	(a1)+,(a2)+
+		dbf	d0,loc_4C832_0608
+	else
+		lea	(Target_palette).w,a2	; 0610 onwards
 		bsr.w	sub_4CB1A
+	endif
 		move.l	#vdpComm(tiles_to_bytes(ArtTile_BlueSphere_TitleText),VRAM,WRITE),(VDP_control_port).l
 		lea	(ArtNem_CreditsText).l,a0
 		jsr	(Nem_Decomp).l
@@ -100570,7 +101051,8 @@ loc_4CAE8:
 
 ; =============== S U B R O U T I N E =======================================
 
-
+	if gameRevision<=REV_0608 ; code was moved here from 0610 onwards
+	else
 sub_4CB1A:
 		lea	(Pal_SpheresTitle_2).l,a1
 		tst.b	(Blue_spheres_progress_flag).w
@@ -100585,6 +101067,7 @@ loc_4CB2E:
 		dbf	d0,loc_4CB2E
 		rts
 ; End of function sub_4CB1A
+	endif
 
 ; ---------------------------------------------------------------------------
 Pal_SpheresTitle_1:
@@ -100639,7 +101122,10 @@ loc_4CCC0:
 		beq.s	loc_4CCDC
 		dbf	d1,loc_4CCAE
 		move.b	#0,(Blue_spheres_mode).w
+	if gameRevision<=REV_0608 ; line was added from 0610 onwards
+	else
 		move.b	#-1,(Blue_spheres_progress_flag).w
+	endif
 		bsr.s	sub_4CD18
 
 locret_4CCDA:
@@ -100650,7 +101136,10 @@ loc_4CCDC:
 		move.b	#1,(Blue_spheres_mode).w
 		tst.b	(Blue_spheres_menu_flag).w
 		bne.s	locret_4CCDA
+	if gameRevision<=REV_0608 ; line was added from 0610 onwards
+	else
 		clr.b	(Blue_spheres_progress_flag).w
+	endif
 		move.l	#0,(Blue_spheres_current_level).w
 		move.l	#$10203,(Blue_spheres_current_stage).w
 		rts
@@ -100694,7 +101183,11 @@ loc_4CD36:
 
 loc_4CD4C:
 		dbf	d1,loc_4CD36
+	if gameRevision<=REV_0608
+		andi.w	#$FFF,d2
+	else	; 0610 onwards
 		andi.w	#$7FFF,d2
+	endif
 		moveq	#0,d6
 		move.w	d2,d6
 		andi.w	#$3F,d6
@@ -100732,8 +101225,13 @@ loc_4CD6A:
 		lsl.l	#3,d6
 		or.b	d0,d6
 		rol.w	#6,d2
+	if gameRevision<=REV_0608
+		andi.w	#3,d2
+		lsl.l	#2,d6
+	else	; 0610 onwards
 		andi.w	#$1F,d2
 		lsl.l	#5,d6
+	endif
 		or.b	d2,d6
 		move.w	(SSMagic_TestLoc_2001A4).l,d0
 		lsr.b	#3,d0
@@ -100752,6 +101250,24 @@ loc_4CDE6:
 		andi.b	#1,d1
 		lsl.l	#1,d6
 		or.b	d1,d6
+	if gameRevision<=REV_0608
+		lea	(Blue_spheres_current_stage).w,a1
+		rol.l	#8,d6
+		rol.l	#6,d6
+		andi.b	#$3F,d6
+		move.b	d6,(a1)+
+		rol.l	#6,d6
+		andi.b	#$3F,d6
+		move.b	d6,(a1)+
+		rol.l	#6,d6
+		andi.b	#$3F,d6
+		move.b	d6,(a1)+
+		rol.l	#6,d6
+		andi.b	#$3F,d6
+		move.b	d6,(a1)+
+		move.l	#0,(Blue_spheres_current_level).w
+		rts
+	else	; 0610 onwards
 		andi.l	#$7FFFFFF,d6
 		move.l	d6,(Blue_spheres_current_level).w
 		lea	(Blue_spheres_current_stage).w,a2
@@ -100801,6 +101317,7 @@ loc_4CDE6:
 		swap	d2
 		move.b	d2,(a2)+
 		rts
+	endif
 ; End of function sub_4CD18
 
 ; ---------------------------------------------------------------------------
@@ -100843,6 +101360,10 @@ locret_4CEC6:
 
 loc_4CEC8:
 		clr.b	(Ctrl_1_pressed).w
+	if gameRevision<=REV_0608 ; line was removed from 0610 onwards
+		clr.b	(Blue_spheres_progress_flag).w
+	else
+	endif
 		moveq	#-1,d0
 		move.w	d0,(Special_stage_spheres_left).w
 		move.w	d0,(Special_stage_rings_left).w
@@ -100861,6 +101382,19 @@ loc_4CEF8:
 		move.w	#$C0,(Dynamic_object_RAM+(object_size*3)+y_pos).w
 		move.b	#1,(Blue_spheres_menu_flag).w
 		move.b	#0,(Blue_spheres_option).w
+	if gameRevision<=REV_0608
+		move.l	#Obj_SpheresTitle_4D64E,(Dynamic_object_RAM+(object_size*38)).w
+		move.l	#Obj_SpheresTitle_4D64E,(Dynamic_object_RAM+(object_size*39)).w
+		bset	#0,(Dynamic_object_RAM+(object_size*39)+render_flags).w
+		tst.b	(Blue_spheres_mode).w
+		beq.s	loc_4CF66
+		move.w	#$B0,(Dynamic_object_RAM+(object_size*3)+y_pos).w
+		move.l	#Obj_SpheresTitle_4D2F4,(Dynamic_object_RAM+(object_size*14)).w
+		move.w	#$144,(Dynamic_object_RAM+(object_size*14)+y_pos).w
+		move.l	#Obj_SpheresTitle_4D302,(Dynamic_object_RAM+(object_size*25)).w
+		move.w	#$144,(Dynamic_object_RAM+(object_size*25)+y_pos).w
+		move.l	#Obj_SpheresTitle_4D610,(Dynamic_object_RAM+(object_size*37)).w
+	else	; 0610 onwards
 		move.l	#Obj_SpheresTitle_4D64E,(Dynamic_object_RAM+(object_size*43)).w
 		move.l	#Obj_SpheresTitle_4D64E,(Dynamic_object_RAM+(object_size*44)).w
 		bset	#0,(Dynamic_object_RAM+(object_size*44)+render_flags).w
@@ -100872,6 +101406,7 @@ loc_4CEF8:
 		move.l	#Obj_SpheresTitle_4D302,(Dynamic_object_RAM+(object_size*28)).w
 		move.w	#$144,(Dynamic_object_RAM+(object_size*28)+y_pos).w
 		move.l	#Obj_SpheresTitle_4D610,(Dynamic_object_RAM+(object_size*42)).w
+	endif
 		move.b	#1,(Blue_spheres_option).w
 		rts
 ; ---------------------------------------------------------------------------
@@ -100881,8 +101416,13 @@ loc_4CF66:
 		bne.s	locret_4CF80
 		tst.w	(Special_stage_rings_left).w
 		bne.s	locret_4CF80
+	if gameRevision<=REV_0608
+		move.l	#Obj_SpheresTitle_4D302,(Dynamic_object_RAM+(object_size*25)).w
+		move.w	#$144,(Dynamic_object_RAM+(object_size*25)+y_pos).w
+	else	; 0610 onwards
 		move.l	#Obj_SpheresTitle_4D302,(Dynamic_object_RAM+(object_size*28)).w
 		move.w	#$144,(Dynamic_object_RAM+(object_size*28)+y_pos).w
+	endif
 
 locret_4CF80:
 		rts
@@ -100963,8 +101503,13 @@ Obj_SpheresTitle_4D03E:
 		addi.w	#$10,d3
 		movea.l	a0,a1
 		move.b	#$A,next_object+mapping_frame(a1)
+	if gameRevision<=REV_0608
+		move.w	#$FC,d2
+		moveq	#$A-1,d1
+	else	; 0610 onwards
 		move.w	#$F7,d2
 		moveq	#$B-1,d1
+	endif
 
 loc_4D07A:
 		lea	next_object(a1),a1
@@ -100977,15 +101522,34 @@ loc_4D07A:
 		move.l	#loc_4D09E,(a0)
 
 loc_4D09E:
+	if gameRevision<=REV_0608
+		tst.b	(Blue_spheres_progress_flag).w
+		bne.s	loc_4D0B0
+		tst.b	(Blue_spheres_mode).w
+		beq.s	loc_4D0B0
+		tst.b	(Blue_spheres_option).w
+		bne.s	loc_4D0DA
+	else	; 0610 onwards
 		tst.b	(Blue_spheres_mode).w
 		beq.s	loc_4D0B0
 		tst.b	(Blue_spheres_option).w
 		bne.s	loc_4D0D4
 		tst.b	(Blue_spheres_progress_flag).w
 		bne.s	loc_4D0DA
+	endif
 
 loc_4D0B0:
 		move.l	(Blue_spheres_current_stage).w,d1
+	if gameRevision<=REV_0608
+		lsl.b	#2,d1
+		lsl.w	#2,d1
+		swap	d1
+		lsl.b	#2,d1
+		lsr.w	#2,d1
+		swap	d1
+		lsr.l	#4,d1
+		andi.l	#$FFFFFF,d1
+	else	; 0610 onwards
 		lsl.b	#1,d1
 		lsl.w	#1,d1
 		swap	d1
@@ -100994,19 +101558,26 @@ loc_4D0B0:
 		swap	d1
 		lsr.l	#2,d1
 		andi.l	#$FFFFFFF,d1
+	endif
 		bsr.w	sub_4D0F6
 		move.b	#1,mapping_frame(a0)
 		bra.s	loc_4D0F0
 ; ---------------------------------------------------------------------------
 
 loc_4D0D4:
+	if gameRevision<=REV_0608 ; code was added from 0610 onwards
+	else
 		tst.b	(Blue_spheres_progress_flag).w
 		bne.s	loc_4D0B0
+	endif
 
 loc_4D0DA:
 		move.l	(Blue_spheres_current_level).w,d1
 		addq.l	#1,d1
+	if gameRevision<=REV_0608 ; line was added from 0610 onwards
+	else
 		andi.l	#$7FFFFFF,d1
+	endif
 		bsr.w	sub_4D13A
 		move.b	#0,mapping_frame(a0)
 
@@ -101017,11 +101588,19 @@ loc_4D0F0:
 
 
 sub_4D0F6:
+	if gameRevision<=REV_0608
+		andi.l	#$3FFFFFF,d1
+		movea.l	a0,a1
+		lea	next_object(a1),a1
+		lea	dword_4D21C(pc),a2
+		moveq	#7,d6
+	else	; 0610 onwards
 		andi.l	#$FFFFFFF,d1
 		movea.l	a0,a1
 		lea	next_object(a1),a1
 		lea	dword_4D21C(pc),a2
 		moveq	#8,d6
+	endif
 
 loc_4D108:
 		lea	next_object(a1),a1
@@ -101039,8 +101618,13 @@ loc_4D118:
 		add.l	d3,d1
 		move.b	d2,mapping_frame(a1)
 		dbf	d6,loc_4D108
+	if gameRevision<=REV_0608
+		move.w	#$FC,d2
+		moveq	#9,d1
+	else	; 0610 onwards
 		move.w	#$F7,d2
 		moveq	#$A,d1
+	endif
 		movea.l	a0,a1
 
 loc_4D12A:
@@ -101056,11 +101640,19 @@ loc_4D12A:
 
 
 sub_4D13A:
+	if gameRevision<=REV_0608
+		andi.l	#$3FFFFFF,d1
+		movea.l	a0,a1
+		lea	next_object(a1),a1
+		lea	dword_4D21C(pc),a2
+		moveq	#7,d6
+	else	; 0610 onwards
 		andi.l	#$7FFFFFF,d1
 		movea.l	a0,a1
 		lea	next_object(a1),a1
 		lea	dword_4D21C(pc),a2
 		moveq	#8,d6
+	endif
 		moveq	#0,d4
 
 loc_4D14E:
@@ -101092,9 +101684,15 @@ loc_4D16C:
 loc_4D172:
 		move.b	d2,mapping_frame(a1)
 		dbf	d6,loc_4D14E
+	if gameRevision<=REV_0608
+		move.w	#$FC,d2
+		move.w	d4,d0
+		subq.w	#8,d0
+	else	; 0610 onwards
 		move.w	#$F7,d2
 		move.w	d4,d0
 		subi.w	#9,d0
+	endif
 		neg.w	d0
 		move.w	d0,d1
 		lsl.w	#2,d0
@@ -101155,7 +101753,11 @@ loc_4D1DC:
 loc_4D1E2:
 		move.b	d2,$22(a1)
 		dbf	d6,loc_4D1BE
+	if gameRevision<=REV_0608
+		move.w	#$114,d2
+	else	; 0610 onwards
 		move.w	#$113,d2
+	endif
 		move.w	d4,d0
 		subq.w	#2,d0
 		neg.w	d0
@@ -101178,6 +101780,8 @@ loc_4D208:
 ; End of function sub_4D1AA
 
 ; ---------------------------------------------------------------------------
+	if gameRevision<=REV_0608 ; data was added from 0610 onwards
+	else
 		dc.l 1000000000
 dword_4D21C:	dc.l 100000000
 		dc.l 10000000
@@ -101188,60 +101792,132 @@ dword_4D21C:	dc.l 100000000
 		dc.l 100
 dword_4D238:	dc.l 10
 		dc.l 1
+	endif
 ; ---------------------------------------------------------------------------
 
 loc_4D240:
+	if gameRevision<=REV_0608
+		moveq	#10-1,d6
+	else	; 0610 onwards
 		moveq	#$C-1,d6
+	endif
 		lea	word_4D294(pc),a2
 
 loc_4D246:
 		lea	next_object(a1),a1
+	if gameRevision<=REV_0608 ; line was added from 0610 onwards
+		moveq	#1,d2
+	else
 		moveq	#0,d4
 		move.w	(a2)+,d2
+	endif
 		move.l	(a2)+,d3
 
 loc_4D250:
 		sub.l	d3,d1
+	if gameRevision<=REV_0608
+		bcs.s	loc_4D052_0608
+		addq.w	#1,d2
+	else	; 0610 onwards
 		subx.w	d2,d0
 		bcs.s	loc_4D25A
 		addq.w	#1,d4
+	endif
 		bra.s	loc_4D250
 ; ---------------------------------------------------------------------------
 
+	if gameRevision<=REV_0608
+loc_4D052_0608:
+		bra.s	loc_4D062_0608
+
+sub_4D054_0608:
+		moveq	#10-1,d6
+		lea	word_4D294(pc),a2
+		
+loc_4D05A_0608:
+		lea	next_object(a1),a1
+		moveq	#0,d2
+		move.l	(a2)+,d3
+; ---------------------------------------------------------------------------
+loc_4D062_0608:
+		sub.l	d3,d1
+		bcs.s	loc_4D06A_0608
+		addq.w	#1,d2
+		bra.s	loc_4D062_0608
+		
+loc_4D06A_0608:
+		add.l	d3,d1
+		move.b	d2,$22(a1)
+		dbf	d6,loc_4D05A_0608
+		rts
+	else	; 0610 onwards
 loc_4D25A:
 		add.l	d3,d1
 		addx.w	d2,d0
 		move.b	d4,mapping_frame(a1)
 		dbf	d6,loc_4D246
 		rts
+	endif
 ; ---------------------------------------------------------------------------
 
 loc_4D268:
 		movea.l	a0,a1
+	if gameRevision<=REV_0608
+		moveq	#0,d4
+		moveq	#0,d1
+		moveq	#$A-1,d6
+	else	; 0610 onwards
 		moveq	#0,d0
 		moveq	#0,d1
 		moveq	#$C-1,d6
+	endif
 		lea	word_4D294(pc),a2
 
 loc_4D274:
 		lea	next_object(a1),a1
+	if gameRevision<=REV_0608
+		moveq	#0,d2
+		move.b	mapping_frame(a1),d2
+		move.l	(a2)+,d3
+		subq.w	#1,d2
+	else	; 0610 onwards
 		moveq	#0,d4
 		move.b	mapping_frame(a1),d4
 		move.w	(a2)+,d2
 		move.l	(a2)+,d3
 		subq.w	#1,d4
+	endif
 		bcs.s	loc_4D28E
 
 loc_4D286:
 		add.l	d3,d1
+	if gameRevision<=REV_0608
+		bcc.s	loc_4D098_0608
+		addq.w	#1,d4
+loc_4D098_0608:
+		dbf	d2,loc_4D286
+	else	; 0610 onwards
 		addx.w	d2,d0
 		dbf	d4,loc_4D286
+	endif
 
 loc_4D28E:
 		dbf	d6,loc_4D274
 		rts
 ; ---------------------------------------------------------------------------
 word_4D294:
+	if gameRevision<=REV_0608
+		dc.l	1000000000
+		dc.l	100000000
+dword_4D21C:	dc.l	10000000
+		dc.l	1000000
+		dc.l	100000
+		dc.l	10000
+		dc.l	1000
+		dc.l	100
+dword_4D238:	dc.l	10
+		dc.l	1
+	else	; 0610 onwards
 		dc.w $17
 		dc.l $4876E800
 		dc.w 2
@@ -101266,6 +101942,7 @@ word_4D294:
 		dc.l 10
 		dc.w 0
 		dc.l 1
+	endif
 word_4D2DC:
 		dc.w   $10C
 		dc.w   $114
@@ -101277,8 +101954,11 @@ word_4D2DC:
 		dc.w   $14C
 		dc.w   $15C
 		dc.w   $164
+	if gameRevision<=REV_0608 ; data was added from 0610 onwards
+	else
 		dc.w   $16C
 		dc.w   $174
+	endif
 ; ---------------------------------------------------------------------------
 
 Obj_SpheresTitle_4D2F4:
@@ -101294,20 +101974,32 @@ Obj_SpheresTitle_4D302:
 loc_4D30E:
 		move.l	#Map_BlueSpheresText,mappings(a0)
 		move.w	#make_art_tile(ArtTile_BlueSphere_Misc,0,1),art_tile(a0)
+	if gameRevision<=REV_0608
+		move.w	#$DC,x_pos(a0)
+	else	; 0610 onwards
 		move.w	#$D4,x_pos(a0)
+	endif
 		move.w	#$80,priority(a0)
 		move.b	#$14,width_pixels(a0)
 		move.b	#8,height_pixels(a0)
 		move.b	#2,mapping_frame(a0)
 		lea	word_4D2DC(pc),a2
 		movea.l	a0,a1
+	if gameRevision<=REV_0608
+		moveq	#$A-1,d1
+	else	; 0610 onwards
 		moveq	#$C-1,d1
+	endif
 
 loc_4D342:
 		lea	next_object(a1),a1
 		move.l	d2,(a1)
 		move.w	(a2)+,x_pos(a1)
+	if gameRevision<=REV_0608
+		subq.w	#4,x_pos(a1)
+	else	; 0610 onwards
 		subi.w	#$C,x_pos(a1)
+	endif
 		move.w	y_pos(a0),y_pos(a1)
 		dbf	d1,loc_4D342
 		jmp	(Draw_Sprite).l
@@ -101320,6 +102012,62 @@ loc_4D362:
 ; ---------------------------------------------------------------------------
 
 loc_4D36A:
+	if gameRevision<=REV_0608
+		tst.b	(Blue_spheres_progress_flag).w
+		bne.s	loc_4D19A_0608
+		tst.b	(Blue_spheres_mode).w
+		beq.s	loc_4D19A_0608
+		lea	(Blue_spheres_current_level).w,a2
+		moveq	#1,d6
+		bsr.w	sub_4D5A0
+		move.l	(Blue_spheres_current_level).w,d1
+		addi.l	#$12345,d1
+		andi.l	#$FFFFF,d1
+		swap	d1
+		lsl.w	#4,d4
+		or.w	d4,d1
+		swap	d1
+		ror.l	#6,d1
+		eori.l	#$55555555,d1
+		movea.l	a0,a1
+		andi.l	#$FFFFFFFF,d1
+		bsr.w	sub_4D054_0608
+		jmp	(Draw_Sprite).l
+		
+loc_4D19A_0608:
+		lea	(Blue_spheres_current_stage).w,a2
+		moveq	#1,d6
+		bsr.w	sub_4D5A0
+		move.l	(Blue_spheres_current_stage).w,d1
+		lsl.b	#2,d1
+		lsl.w	#2,d1
+		swap	d1
+		lsl.b	#2,d1
+		lsr.w	#2,d1
+		swap	d1
+		lsr.l	#4,d1
+		addi.l	#$123456,d1
+		andi.l	#$FFFFFF,d1
+		swap	d1
+		tst.b	(Blue_spheres_progress_flag).w
+		beq.s	loc_4D1D8_0608
+		bmi.s	loc_4D1D8_0608
+		eori.b	#$50,d4
+		addi.b	#$10,d4
+		eori.b	#$50,d4
+		
+loc_4D1D8_0608:
+		lsl.w	#8,d4
+		or.w	d4,d1
+		swap	d1
+		ror.l	#4,d1
+		eori.l	#$55555555,d1
+		movea.l	a0,a1
+		andi.l	#$FFFFFFFF,d1
+		bsr.w	loc_4D240
+		jmp	(Draw_Sprite).l
+
+	else	; 0610 onwards
 		lea	(Stat_table).w,a2
 		move.l	(Blue_spheres_current_level).w,(a2)
 		tst.b	(Blue_spheres_progress_flag).w
@@ -101351,6 +102099,7 @@ loc_4D39A:
 		movea.l	a0,a1
 		bsr.w	loc_4D240
 		jmp	(Draw_Sprite).l
+	endif
 ; ---------------------------------------------------------------------------
 
 loc_4D3CE:
@@ -101393,13 +102142,21 @@ loc_4D42C:
 		beq.s	loc_4D43E
 		subq.w	#1,$30(a0)
 		bcc.s	loc_4D43E
+	if gameRevision<=REV_0608
+		move.w	#9,$30(a0)
+	else	; 0610 onwards
 		move.w	#$B,$30(a0)
+	endif
 
 loc_4D43E:
 		btst	#3,d1
 		beq.s	loc_4D456
 		addq.w	#1,$30(a0)
+	if gameRevision<=REV_0608
+		cmpi.w	#$A,$30(a0)
+	else	; 0610 onwards
 		cmpi.w	#$C,$30(a0)
+	endif
 		blo.s	loc_4D456
 		move.w	#0,$30(a0)
 
@@ -101425,8 +102182,20 @@ loc_4D482:
 
 ; =============== S U B R O U T I N E =======================================
 
-
 sub_4D488:
+	if gameRevision<=REV_0608
+		bsr.w	loc_4D268
+		eori.l	#$55555555,d1
+		tst.w	d4
+		bne.w	loc_4D350_0608
+		rol.l	#6,d1
+		swap	d1
+		move.w	d1,d3
+		lsr.w	#4,d3
+		swap	d1
+		subi.l	#$12345,d1
+		andi.l	#$FFFFF,d1
+	else	; 0610 onwards
 		bsr.w	loc_4D268
 		eori.w	#$55,d0
 		move.w	d0,d2
@@ -101444,8 +102213,18 @@ sub_4D488:
 		andi.w	#$40,d2
 		beq.s	loc_4D4C2
 		addi.l	#$7654321,d1
+	endif
 
 loc_4D4C2:
+	if gameRevision<=REV_0608
+		move.l	d1,(Stat_table).w
+		lea	(Stat_table).w,a2
+		moveq	#1,d6
+		bsr.w	sub_4D5A0
+		andi.w	#$FFF,d4
+		cmp.w	d4,d3
+		bne.s	loc_4D58A
+	else	; 0610 onwards
 		andi.l	#$7FFFFFF,d1
 		move.l	d1,(Stat_table).w
 		lea	(Stat_table).w,a2
@@ -101460,8 +102239,41 @@ loc_4D4C2:
 		subi.l	#$7654321,d1
 		andi.l	#$7FFFFFF,d1
 		move.b	#-1,(Blue_spheres_progress_flag).w
+	endif
 
 loc_4D4FC:
+	if gameRevision<=REV_0608
+		move.l	d1,(Blue_spheres_current_level).w
+		lea	(Blue_spheres_current_stage).w,a2
+		moveq	#$3F,d2
+		moveq	#1,d0
+		mulu.w	d1,d0
+		and.b	d2,d0
+		move.b	d0,(a2)+
+		moveq	#3,d0
+		mulu.w	d1,d0
+		addq.b	#1,d0
+		and.b	d2,d0
+		move.b	d0,(a2)+
+		moveq	#5,d0
+		mulu.w	d1,d0
+		addq.b	#2,d0
+		and.b	d2,d0
+		move.b	d0,(a2)+
+		moveq	#7,d0
+		mulu.w	d1,d0
+		addq.b	#3,d0
+		and.b	d2,d0
+		move.b	d0,(a2)+
+		move.b	#0,(Blue_spheres_progress_flag).w
+
+loc_4D324_0608:
+		moveq	#$63,d0
+		jsr	(Play_SFX).l
+		andi.b	#$7F,(Blue_spheres_menu_flag).w
+		move.b	#1,(Blue_spheres_option).w
+		rts
+	else	; 0610 onwards
 		move.l	d1,(Blue_spheres_current_level).w
 		lea	(Blue_spheres_current_stage).w,a2
 		move.l	d1,d0
@@ -101516,6 +102328,7 @@ loc_4D4FC:
 		andi.b	#$7F,(Blue_spheres_menu_flag).w
 		move.b	#1,(Blue_spheres_option).w
 		rts
+	endif
 ; ---------------------------------------------------------------------------
 
 loc_4D58A:
@@ -101525,6 +102338,52 @@ loc_4D58A:
 		move.b	#1,(Blue_spheres_option).w
 		rts
 ; End of function sub_4D488
+
+	if gameRevision<=REV_0608	; code was removed from 0610 onwards
+loc_4D350_0608:
+		rol.l	#4,d1
+		swap	d1
+		move.w	d1,d3
+		lsr.w	#8,d3
+		swap	d1
+		subi.l	#$123456,d1
+		andi.l	#$FFFFFF,d1
+		lea	(Stat_table).w,a2
+		rol.l	#8,d1
+		rol.l	#6,d1
+		andi.b	#$3F,d1
+		move.b	d1,(a2)+
+		rol.l	#6,d1
+		andi.b	#$3F,d1
+		move.b	d1,(a2)+
+		rol.l	#6,d1
+		andi.b	#$3F,d1
+		move.b	d1,(a2)+
+		rol.l	#6,d1
+		andi.b	#$3F,d1
+		move.b	d1,(a2)+
+		lea	(Stat_table).w,a2
+		moveq	#1,d6
+		bsr.w	sub_4D5A0
+		cmp.b	d4,d3
+		bne.s	loc_4D3B2_0608
+		move.b	#$FF,(Blue_spheres_progress_flag).w
+
+loc_4D3A0_0608:
+		move.l	(Stat_table).w,(Blue_spheres_current_stage).w
+		move.l	#0,(Blue_spheres_current_level).w
+		bra.w	loc_4D324_0608
+
+loc_4D3B2_0608:
+		eori.b	#$50,d4
+		addi.b	#$10,d4
+		eori.b	#$50,d4
+		cmp.b	d4,d3
+		bne.w	loc_4D58A
+		move.b	#1,(Blue_spheres_progress_flag).w
+		bra.s	loc_4D3A0_0608
+	else
+	endif
 
 
 ; =============== S U B R O U T I N E =======================================
@@ -101736,11 +102595,19 @@ loc_4D7A0:
 word_4D7A6:
 		dc.w   $100,   $AE
 		dc.w   $100,  $126
+	if gameRevision<=REV_0608
+		dc.w    $D0,  $142
+	else	; 0610 onwards
 		dc.w    $C8,  $142
+	endif
 word_4D7B2:
 		dc.w   $140,   $AE
 		dc.w   $140,  $126
+	if gameRevision<=REV_0608
+		dc.w   $170,  $142
+	else	; 0610 onwards
 		dc.w   $178,  $142
+	endif
 Map_BlueSpheresText:
 		include "General/Blue Sphere/Map - Text.asm"
 Map_BlueSpheresNum:
@@ -101863,7 +102730,11 @@ loc_4DA96:
 		move.l	#Obj_SphereResults_4DF86,(Player_2).w
 		move.l	#Obj_SpheresTitle_4D03E,(Dynamic_object_RAM+(object_size*3)).w
 		move.w	#$90,(Dynamic_object_RAM+(object_size*3)+y_pos).w
+	if gameRevision<=REV_0608
+		move.l	#Obj_Sphere_Results_4E012,(Dynamic_object_RAM+(object_size*25)).w
+	else	; 0610 onwards
 		move.l	#Obj_Sphere_Results_4E012,(Dynamic_object_RAM+(object_size*26)).w
+	endif
 		jsr	(Process_Sprites).l
 		jsr	(Render_Sprites).l
 		moveq	#signextendB(mus_GotThroughAct),d0
@@ -101889,6 +102760,10 @@ loc_4DB9E:
 		tst.b	(Blue_spheres_mode).w
 		beq.s	locret_4DC18
 		addq.l	#1,(Blue_spheres_current_level).w
+	if gameRevision<=REV_0608
+		addi.l	#$01030507,(Blue_spheres_current_stage).w
+		andi.l	#$3F3F3F3F,(Blue_spheres_current_stage).w
+	else	; 0610 onwards
 		lea	(Blue_spheres_current_stage).w,a2
 		addi.l	#$01030507,(a2)
 		andi.b	#$7F,(a2)
@@ -101905,6 +102780,7 @@ loc_4DC0A:
 		cmpi.b	#$7D,3(a2)
 		blo.s	locret_4DC18
 		subi.b	#$7D,3(a2)
+	endif
 
 locret_4DC18:
 		rts
@@ -102002,11 +102878,18 @@ loc_4DD5E:
 		bmi.s	locret_4DDE6
 		tst.b	(Blue_spheres_mode).w
 		beq.s	locret_4DDE6
+	if gameRevision<=REV_0608 ; line was added from 0610 onwards
+	else
 		lea	(Blue_spheres_current_stage).w,a2
+	endif
 		moveq	#$A-1,d1
 
 loc_4DDAA:
 		addq.l	#1,(Blue_spheres_current_level).w
+	if gameRevision<=REV_0608
+		addi.l	#$1030507,(Blue_spheres_current_stage).w
+		andi.l	#$3F3F3F3F,(Blue_spheres_current_stage).w
+	else	; 0610 onwards
 		addi.l	#$1030507,(a2)
 		andi.b	#$7F,(a2)
 		cmpi.b	#$7F,1(a2)
@@ -102024,16 +102907,24 @@ loc_4DDD4:
 		subi.b	#$7D,3(a2)
 
 loc_4DDE2:
+	endif
 		dbf	d1,loc_4DDAA
 
 locret_4DDE6:
 		rts
 ; ---------------------------------------------------------------------------
 PLC_SphereResults: plrlistheader
+	if gameRevision<=REV_0608
+		plreq ArtTile_BlueSphere_Difficulty+$EA, ArtNem_RobotnikShip
+		plreq ArtTile_BlueSphere_Difficulty+$13C, ArtNem_Chicken
+		plreq ArtTile_BlueSphere_Difficulty+$14A, ArtNem_Squirrel
+		plreq ArtTile_BlueSphere_Difficulty+$15C, ArtNem_Rabbit
+	else	; 0610 onwards
 		plreq ArtTile_BlueSphere_Difficulty+$EF, ArtNem_RobotnikShip
 		plreq ArtTile_BlueSphere_Difficulty+$141, ArtNem_Chicken
 		plreq ArtTile_BlueSphere_Difficulty+$14F, ArtNem_Squirrel
 		plreq ArtTile_BlueSphere_Difficulty+$161, ArtNem_Rabbit
+	endif
 		plreq ArtTile_BlueSphere_Tails, ArtNem_BlueSphereTails
 PLC_SphereResults_End
 
@@ -102118,11 +103009,14 @@ loc_4DF38:
 		move.l	#loc_4DF52,(a0)
 
 loc_4DF3E:
+	if gameRevision<=REV_0608 ; code was added from 0610 onwards
+	else
 		tst.w	(Special_stage_rings_left).w
 		beq.s	locret_4DF50
 		move.b	(Ctrl_1_pressed).w,d0
 		beq.s	locret_4DF50
 		move.b	#GameMode_BlueSpheresTitle,(Game_mode).w
+	endif
 
 locret_4DF50:
 		rts
@@ -102381,7 +103275,11 @@ Obj_Difficulty_SuperSonic:
 ; ---------------------------------------------------------------------------
 
 Obj_Difficulty_Tails:
+	if gameRevision<=REV_0608
+		move.l	#Map_Tails,mappings(a0)
+	else	; 0610 onwards
 		move.l	#Map_BSTailsPose,mappings(a0)
+	endif
 		move.w	#make_art_tile(ArtTile_BlueSphere_Tails,1,1),art_tile(a0)
 		move.w	#$FC,x_pos(a0)
 		move.w	#$11B,y_pos(a0)
@@ -102389,13 +103287,20 @@ Obj_Difficulty_Tails:
 		move.w	#$80,priority(a0)
 		move.b	#$18,width_pixels(a0)
 		move.b	#$18,height_pixels(a0)
+	if gameRevision<=REV_0608 ; line was removed from 0610 onwards
+		move.b	#$A6,mapping_frame(a0)
+	else
+	endif
 		move.l	#loc_4E29C,(a0)
 
 loc_4E29C:
 		jmp	(Draw_Sprite).l
 ; ---------------------------------------------------------------------------
+	if gameRevision<=REV_0608 ; data was added from 0610 onwards
+	else
 Map_BSTailsPose:
 		include "General/Blue Sphere/Map - Tails Pose.asm"
+	endif
 ; ---------------------------------------------------------------------------
 
 Obj_Difficulty_Knuckles:
@@ -120496,11 +121401,14 @@ DEZ3_ScreenInit:
 		clr.w	(Events_bg+$10).w
 		st	(Events_bg+$12).w
 		jsr	sub_5A79E(pc)
+	if gameRevision<=REV_0608 ; code was added from 0610 onwards
+	else
 		move.w	(a3),d0
 		move.w	d0,$10(a3)
 		move.w	d0,$12(a3)
 		move.w	d0,$7C(a3)
 		move.w	d0,$7E(a3)
+	endif
 		lea	(Level_layout_main+$02).w,a3
 		move.w	#VRAM_Plane_B_Name_Table,d7
 		lea	(Level_layout_header).w,a1
@@ -126632,7 +127540,10 @@ loc_5F60C:
 		jsr	(CreateChild1_Normal).l
 		jsr	(AllocateObject).l
 		bne.s	loc_5F644
+	if gameRevision<=REV_0608 ; line was added from 0610 onwards
+	else
 		move.w	a1,parent3(a1)
+	endif
 		move.l	#loc_862B4,(a1)
 		move.w	#$120,x_pos(a1)
 		move.w	#$124,y_pos(a1)
@@ -127907,7 +128818,11 @@ Map_ANDKnuckles:
 Map_EndingEyecatchEggRobo:
 		include "General/Ending/Map - Ending Egg Robo Eyecatch.asm"
 Map_EndingEyecatchEggman:
+	if gameRevision<=REV_0608
+		include "General/Ending/Map - Ending Eggman Eyecatch (0608).asm"
+	else	; 0610 onwards
 		include "General/Ending/Map - Ending Eggman Eyecatch.asm"
+	endif
 Map_KnuxEndPose:
 		include "General/Ending/Map - Knuckles End Pose.asm"
 Pal_EndingSmallPlane:
@@ -128852,13 +129767,21 @@ loc_6173A:
 		move.b	#-1,(Player_prev_frame).w	; Make the player disappear and lock input
 		lea	(Player_1).w,a1
 		move.b	#0,mapping_frame(a1)
+	if gameRevision<=REV_0608 
+		clr.w	anim(a1)
+	else	; 0610 onwards
 		move.b	#$1C,anim(a1)
+	endif
 		move.b	#$53,object_control(a1)
 		tst.b	(Flying_carrying_Sonic_flag).w
 		beq.s	loc_61778
 		lea	(Player_2).w,a1
 		move.b	#0,mapping_frame(a1)
+	if gameRevision<=REV_0608 
+		clr.w	anim(a1)
+	else	; 0610 onwards
 		move.b	#$1C,anim(a1)
+	endif
 		move.b	#$53,object_control(a1)		; Lock both players, etc.
 
 loc_61778:
@@ -129032,8 +129955,11 @@ loc_61928:
 		addi.w	#$80,d0
 		cmpi.w	#$200,d0
 		bhi.w	loc_6196A					; Jump below when far enough off-screen
+	if gameRevision<=REV_0608 ; code was added from 0610 onwards
+	else
 		move.l	#$EE0088,(Normal_palette_line_2+$A).w
 		move.w	#$44,(Normal_palette_line_2+$1E).w
+	endif
 		jmp	(Draw_Sprite).l
 ; ---------------------------------------------------------------------------
 
@@ -134208,7 +135134,10 @@ loc_65826:
 		subq.w	#1,$2E(a0)
 		bpl.s	locret_6584A
 		move.b	#$C,routine(a0)
+	if gameRevision<=REV_0608 ; line was added from 0610 onwards
+	else
 		bclr	#0,render_flags(a0)
+	endif
 		bclr	#6,$38(a0)
 		move.b	#$56,mapping_frame(a0)
 		move.w	#5,$2E(a0)
@@ -134874,7 +135803,10 @@ sub_65F84:
 		bset	d2,$38(a0)
 		move.w	d3,-(sp)
 		clr.b	(Scroll_lock).w
+	if gameRevision<=REV_0608 ; line was added from 0610 onwards
+	else
 		clr.b	(Update_HUD_timer).w
+	endif
 		move.b	#$83,object_control(a1)
 		move.b	d4,mapping_frame(a1)
 		clr.b	anim(a1)
@@ -135037,30 +135969,40 @@ loc_66112:
 		cmpi.w	#$10,d2
 		bhs.s	loc_66134
 		cmpi.b	#2,anim(a1)
+	if gameRevision<=REV_0608
+		bne.s	loc_65E54_0608
+	else	; 0610 onwards
 		beq.s	loc_6612A
 		btst	#Status_Invincible,status_secondary(a1)
 		bne.w	loc_6429E
+	endif
 
 loc_6612A:
 		movea.l	(a3),a4
 		jmp	(a4)
 ; ---------------------------------------------------------------------------
-		; unused
+		; unused past 0608
+loc_65E54_0608:
 		movea.l	4(a3),a4
 		jmp	(a4)
 ; ---------------------------------------------------------------------------
 
 loc_66134:
 		cmpi.b	#2,anim(a1)
+	if gameRevision<=REV_0608
+		bne.s	loc_65E68_0608
+	else	; 0610 onwards
 		beq.s	loc_66146
 		btst	#Status_Invincible,status_secondary(a1)
 		bne.w	loc_6429E
+	endif
 
 loc_66146:
 		movea.l	8(a3),a4
 		jmp	(a4)
 ; ---------------------------------------------------------------------------
-		; unused
+		; unused past 0608
+loc_65E68_0608:
 		movea.l	$C(a3),a4
 		jmp	(a4)
 ; End of function sub_660E2
@@ -137189,7 +138131,11 @@ loc_6809E:
 Obj_Difficulty_Ship:
 		move.l	#loc_680EC,(a0)
 		move.l	#Map_RobotnikShip,mappings(a0)
+	if gameRevision<=REV_0608
+		move.w	#make_art_tile(ArtTile_BlueSphere_Difficulty+$EA,1,0),art_tile(a0)
+	else	; 0610 onwards
 		move.w	#make_art_tile(ArtTile_BlueSphere_Difficulty+$EF,1,0),art_tile(a0)
+	endif
 		move.w	#$280,priority(a0)
 		move.b	#$20,width_pixels(a0)
 		move.b	#$20,height_pixels(a0)
@@ -142292,19 +143238,7 @@ byte_6B948:
 		dc.b -$28
 		dc.b -$28
 		dc.b    0
-		dc.b    0
-		dc.b    6
-	if gameRevision<=REV_0610
-		dc.b -$43
-		dc.b  $65
-	elseif gameRevision<=REV_0612	; 0612 onwards
-		dc.b -$43
-		dc.b -$15
-	else	; 0618 onwards
-		dc.b -$42
-		dc.b  $19
-	endif
-		even
+		dc.l byte_6BE19
 off_6B954:
 		dc.l byte_6BE19
 		dc.l byte_6BE1E
@@ -142499,6 +143433,10 @@ sub_6BB02:
 		clr.b	(a0,d4.w)
 		bset	#Status_InAir,status(a2)
 		clr.b	object_control(a2)
+	if gameRevision<=REV_0608 ; line was removed from 0610 onwards
+		move.b	#0,routine(a2)
+	else
+	endif
 		move.b	#2,anim(a2)
 		move.w	#-$200,y_vel(a2)
 		rts
@@ -149161,6 +150099,8 @@ sub_70330:
 		jsr	(Play_SFX).l
 
 loc_7034A:
+	if gameRevision<=REV_0608 ; code was added from 0610 onwards
+	else
 		bsr.w	sub_70362
 		subq.b	#1,$20(a0)
 		bne.s	locret_70360
@@ -149170,6 +150110,7 @@ loc_7034A:
 locret_70360:
 		rts
 ; End of function sub_70330
+	endif
 
 
 ; =============== S U B R O U T I N E =======================================
@@ -149179,14 +150120,30 @@ sub_70362:
 		moveq	#0,d0
 		btst	#0,$20(a0)
 		bne.s	loc_70376
+	if gameRevision<=REV_0608
+		addq.w	#2*2,d0
+	else	; 0610 onwards
 		btst	#7,status(a0)
 		bne.s	loc_70376
 		addq.w	#2*3,d0
+	endif
 
 loc_70376:
 		lea	word_70384(pc),a1
 		lea	word_7038A(pc,d0.w),a2
+	if gameRevision<=REV_0608
+		jsr	(CopyWordData_3).l
+		subq.b	#1,$20(a0)
+		bne.s	locret_70360
+		move.b	$25(a0),$28(a0)
+		move.b	#$7F,$29(a0)
+	
+locret_70360:
+		rts
+	else
 		jmp	(CopyWordData_3).l
+	endif
+		
 ; End of function sub_70362
 
 ; ---------------------------------------------------------------------------
@@ -157380,12 +158337,20 @@ word_75E5E:
 ObjDat_MHZMinibossTree:
 		dc.l Map_MHZMinibossTree
 		dc.w make_art_tile($001,3,0)
+	if gameRevision<=REV_0608
+		dc.w   $300
+	else	; 0610 onwards
 		dc.w   $380
+	endif
 		dc.b  $14, $90,   5,   0
 ObjDat3_75E72:
 		dc.l Map_MHZMinibossLog
 		dc.w make_art_tile(ArtTile_MHZMinibossLog,3,0)
+	if gameRevision<=REV_0608
+		dc.w   $300
+	else	; 0610 onwards
 		dc.w   $380
+	endif
 		dc.b  $14, $14,   6, $86
 word_75E7E:
 		dc.w   $300
@@ -161477,10 +162442,18 @@ Pal_LRZMiniboss1:
 		binclude "Levels/LRZ/Palettes/Miniboss 1.bin"
 		even
 Pal_LRZMiniboss2:
+	if gameRevision<=REV_0608
+		binclude "Levels/LRZ/Palettes/Miniboss 2 (0608).bin"
+	else	; 0610 onwards
 		binclude "Levels/LRZ/Palettes/Miniboss 2.bin"
+	endif
 		even
 Pal_LRZMiniboss3:
+	if gameRevision<=REV_0608
+		binclude "Levels/LRZ/Palettes/Miniboss 3 (0608).bin"
+	else	; 0610 onwards
 		binclude "Levels/LRZ/Palettes/Miniboss 3.bin"
+	endif
 		even
 word_78EAA:	palscriptptr .header, .data
 		dc.w 0
@@ -162158,10 +163131,18 @@ byte_796B9:
 		dc.b   $B,   5
 		dc.b  $F4
 		even
+	if gameRevision<=REV_0608
+		binclude "Levels/LRZ/Palettes/Boss Act Fire (Unused) (0608).bin"
+	else	; 0610 onwards
 		binclude "Levels/LRZ/Palettes/Boss Act Fire (Unused).bin"
+	endif
 		even
 Pal_LRZBossFire:
+	if gameRevision<=REV_0608
+		binclude "Levels/LRZ/Palettes/Boss Act Fire (0608).bin"
+	else	; 0610 onwards
 		binclude "Levels/LRZ/Palettes/Boss Act Fire.bin"
+	endif
 		even
 ; ---------------------------------------------------------------------------
 
@@ -162186,12 +163167,22 @@ loc_797C6:
 		move.b	#1,(Boss_flag).w
 		move.l	#Obj_Wait,(a0)
 		move.w	#2*60,$2E(a0)
+	if gameRevision<=REV_0608 ; code was removed from 0610 onwards
+		moveq	#signextendB(cmd_FadeOut),d0
+		jsr	(Play_Music).l
+	else
+	endif
 		move.l	#loc_797EC,$34(a0)
 		rts
 ; ---------------------------------------------------------------------------
 
 loc_797EC:
 		move.l	#loc_797FA,(a0)
+	if gameRevision<=REV_0608 ; code was removed from 0610 onwards
+		moveq	#mus_EndBoss,d0
+		jsr	(Play_Music).l
+	else
+	endif
 		move.b	#mus_EndBoss,(Current_music+1).w
 
 locret_797F8:
@@ -162357,9 +163348,12 @@ loc_79998:
 		bset	#1,render_flags(a1)
 
 loc_799C6:
+	if gameRevision<=REV_0608 ; code was added from 0610 onwards
+	else
 		jsr	(AllocateObject).l
 		bne.s	loc_799D4
 		move.l	#loc_7A100,(a1)
+	endif
 
 loc_799D4:
 		lea	(PLC_EggCapsule).l,a1
@@ -162371,12 +163365,15 @@ loc_799E0:
 		bne.w	locret_797F8
 		move.l	#locret_79A52,(a0)
 		bset	#1,(_unkFA88).w
+	if gameRevision<=REV_0608 ; code was moved here from 0610 onwards
+	else
 		jsr	(AllocateObject).l
 		bne.s	loc_79A08
 		move.l	#Obj_Song_Fade_Transition,(a1)
 		move.b	#mus_LRZ2,subtype(a1)
 
 loc_79A08:
+	endif
 		jsr	(Restore_PlayerControl).l
 		lea	(Player_2).w,a1
 		jsr	(Restore_PlayerControl2).l
@@ -162387,6 +163384,14 @@ loc_79A08:
 		move.l	#Obj_IncLevEndXGradual,(a1)
 
 loc_79A30:
+	if gameRevision<=REV_0608 ; code was moved above from 0610 onwards
+		jsr	(AllocateObject).l
+		bne.s	loc_79742_0608
+		move.l	#loc_7A100,(a1)
+	else
+	endif
+
+loc_79742_0608:
 		jsr	(AllocateObject).l
 		bne.s	locret_79A50
 		move.l	#Obj_StartNewLevel,(a1)
@@ -163055,7 +164060,11 @@ word_7A0D8:
 ; ---------------------------------------------------------------------------
 
 loc_7A100:
+	if gameRevision<=REV_0608
+		tst.b	(End_of_level_flag).w
+	else	; 0610 onwards
 		tst.b	(_unkFACD).w
+	endif
 		beq.w	locret_797F8
 		move.l	#loc_7A12A,(a0)
 		lea	word_78EAA(pc),a1
@@ -163070,7 +164079,10 @@ loc_7A12A:
 		jsr	(Run_PalRotationScript).l
 
 loc_7A130:
+	if gameRevision<=REV_0608 ; line was added from 0610 onwards
+	else
 		move.w	#$7FFF,(Palette_cycle_counter1).w
+	endif
 		rts
 ; ---------------------------------------------------------------------------
 
@@ -164491,15 +165503,21 @@ loc_7AFD0:
 		bsr.w	sub_7B0A8
 
 loc_7AFF8:
+	if gameRevision<=REV_0608
+loc_7AFFC:
+		bsr.w	loc_7AD04_0608
+	else	; 0610 onwards
 		bsr.w	sub_7B0C2
 
 loc_7AFFC:
+	endif
 		lea	Ani_SSZMTZOrbs(pc),a1
 		jsr	(Animate_Sprite).l
 		jsr	(Add_SpriteToCollisionResponseList).l
 		jmp	(Draw_Sprite).l
 ; ---------------------------------------------------------------------------
-		; unused
+loc_7AD04_0608:
+		; unused past 0610
 		tst.b	collision_property(a0)
 		beq.s	locret_7B028
 		move.b	#$E,mapping_frame(a0)
@@ -164587,7 +165605,11 @@ loc_7B0D2:
 		add.w	d0,d0
 		movea.w	word_7B10E(pc,d0.w),a1
 		tst.b	$34(a1)
+	if gameRevision<=REV_0608
+		bne.s	locret_7AE10_0608
+	else	; 0608 onwards
 		bne.w	locret_7A718
+	endif
 		jsr	(Check_PlayerAttack).l
 		bne.s	loc_7B0F6
 		jsr	(HurtCharacter_Directly).l
@@ -164596,7 +165618,12 @@ loc_7B0F6:
 		clr.b	collision_flags(a0)
 		move.b	#$E,mapping_frame(a0)
 		move.b	#6,anim(a0)
+	if gameRevision<=REV_0608 ; line was added from 0610 onwards
+	else
 		move.b	#8,routine(a0)
+	endif
+		
+locret_7AE10_0608:
 		rts
 ; End of function sub_7B0C2
 
@@ -164800,8 +165827,13 @@ loc_7B2DC:
 		jsr	(SetUp_ObjAttributesSlotted).l
 		move.b	#8,collision_property(a0)
 		move.l	(V_int_run_count).w,(RNG_seed).w
+	if gameRevision<=REV_0608
+		cmpi.b	#2,(Player_1+character_id)
+		bne.s	loc_7B308
+	else	; 0610 onwards
 		tst.b	(Current_act).w
 		beq.s	loc_7B308
+	endif
 		move.w	#$220,x_pos(a0)
 		move.w	#$4A0,y_pos(a0)
 		bra.w	loc_7B35A
@@ -165281,8 +166313,13 @@ loc_7B888:
 		jsr	(CreateChild6_Simple).l
 		moveq	#signextendB(sfx_MechaLand),d0
 		jsr	(Play_SFX).l
+	if gameRevision<=REV_0608
+		cmpi.b	#2,(Player_1+character_id).w
+		beq.s	loc_7B8E6
+	else	; 0610 onwards
 		tst.b	(Current_act).w
 		bne.s	loc_7B8E6
+	endif
 		move.b	#4,routine(a0)
 		st	(_unkFAA8).w
 		bset	#5,$38(a0)
@@ -165621,7 +166658,10 @@ loc_7BCFC:
 		bsr.w	sub_7BD30
 		subq.w	#1,$2E(a0)
 		bpl.w	locret_7B448
+	if gameRevision<=REV_0608 ; line was added from 0610 onwards
+	else
 		move.w	#3,(Player_mode).w
+	endif
 		jsr	(AllocateObject).l
 		bne.s	loc_7BD1C
 		move.l	#loc_5E6C0,(a1)
@@ -166336,7 +167376,11 @@ loc_7C54E:
 ; ---------------------------------------------------------------------------
 
 loc_7C55E:
+	if gameRevision<=REV_0608
+		jsr	Animate_RawMultiDelay(pc)
+	else	; 0610 onwards
 		jsr	(Animate_RawMultiDelay).l
+	endif
 		jsr	(MoveSprite_LightGravity).l
 		tst.w	y_vel(a0)
 		bmi.w	locret_7B448
@@ -168329,7 +169373,11 @@ loc_7DE4E:
 
 loc_7DE54:
 		move.b	#0,routine(a0)
+	if gameRevision<=REV_0608
+		clr.w	($3C).w
+	else	; 0610 onwards
 		clr.w	$3C(a0)
+	endif
 		move.w	#$7F,$2E(a0)
 		move.l	#loc_7DEA6,$34(a0)
 		rts
@@ -170322,6 +171370,14 @@ loc_7F220:
 loc_7F234:
 		move.l	#loc_7F266,(a0)
 		bclr	#7,render_flags(a0)
+	if gameRevision<=REV_0608
+		lea	(Child6_CreateBossExplosion).l,a2
+		jsr	(CreateChild6_Simple).l
+		lea	ChildObjDat_7FCCE(pc),a2
+		jsr	CreateChild6_Simple(pc)
+		lea	ChildObjDat_7FCC8(pc),a2
+		jmp	CreateChild6_Simple(pc)
+	else	; 0610 onwards
 		lea	ChildObjDat_7FCCE(pc),a2
 		jsr	CreateChild6_Simple(pc)
 		lea	ChildObjDat_7FCC8(pc),a2
@@ -170331,6 +171387,7 @@ loc_7F234:
 		moveq	#signextendB(cmd_FadeOut),d0
 		jsr	(Play_Music).l
 		rts
+	endif
 ; ---------------------------------------------------------------------------
 
 loc_7F266:
@@ -170362,8 +171419,11 @@ loc_7F29A:
 loc_7F2B4:
 		move.l	#loc_7F2DC,(a0)
 		clr.b	(Boss_flag).w
+	if gameRevision<=REV_0608 ; code was added from 0610 onwards
+	else
 		moveq	#signextendB(mus_DEZ2),d0
 		jsr	(Play_Music).l
+	endif
 		move.w	#$3620,(Camera_stored_max_X_pos).w
 		jsr	(AllocateObject).l
 		bne.s	locret_7F2DA
@@ -171325,7 +172385,11 @@ locret_7FBD4:
 ; ---------------------------------------------------------------------------
 
 loc_7FBD6:
+	if gameRevision<=REV_0608
+		move.l	#Wait_FadeToLevelMusic,(a0)
+	else	; 0610 onwards
 		move.l	#Wait_NewDelay,(a0)
+	endif
 		bset	#7,status(a0)
 		bset	#0,(_unkFAB8).w
 		move.l	#loc_7F210,$34(a0)
@@ -171336,7 +172400,11 @@ loc_7FBD6:
 		move.l	#loc_7FC3E,(a1)
 
 loc_7FC0A:
+	if gameRevision<=REV_0608
+		jmp	BossDefeated(pc)
+	else	; 0610 onwards
 		jmp	BossDefeated_StopTimer(pc)
+	endif
 ; End of function sub_7FB92
 
 
@@ -172145,6 +173213,10 @@ loc_803D6:
 ; ---------------------------------------------------------------------------
 
 loc_8040C:
+	if gameRevision<=REV_0608 ; code was added from 0610 onwards
+		move.w	#$D01,d0
+		jsr	(StartNewLevel).l
+	else
 		cmpi.w	#3,(Player_mode).w
 		beq.s	loc_8041E
 		move.w	#$D01,d0
@@ -172153,6 +173225,7 @@ loc_8040C:
 
 loc_8041E:
 		move.b	#GameMode_SegaScreen,(Game_mode).w
+	endif
 
 locret_80424:
 		rts
@@ -172288,7 +173361,10 @@ loc_80576:
 ; ---------------------------------------------------------------------------
 
 loc_80584:
+	if gameRevision<=REV_0608 ; line was added from 0610 onwards
+	else
 		clr.w	(Events_bg+$10).w
+	endif
 		bsr.w	sub_81024
 		jmp	Child_Draw_Sprite2(pc)
 ; ---------------------------------------------------------------------------
@@ -175863,9 +176939,13 @@ loc_82B30:
 		bne.s	loc_82B6E
 
 loc_82B50:
+	if gameRevision<=REV_0608
+		move.w	parent3(a0),a1
+	else	; 0610 onwards
 		move.w	parent3(a0),d0
 		beq.s	locret_82B60
 		movea.w	d0,a1
+	endif
 		btst	#7,status(a1)
 		bne.s	loc_82B84
 
@@ -175884,9 +176964,13 @@ loc_82B6E:
 		move.b	#90-1,invulnerability_timer(a1)
 
 loc_82B78:
+	if gameRevision<=REV_0608
+		movea.w	parent3(a0),a1
+	else ; 0610 onwards
 		move.w	parent3(a0),d0
 		beq.s	loc_82B84
 		movea.w	d0,a1
+	endif
 		subq.b	#1,$39(a1)
 
 loc_82B84:
@@ -176660,9 +177744,13 @@ Obj_HiddenMonitor:
 ; ---------------------------------------------------------------------------
 
 Obj_HiddenMonitorMain:
+	if gameRevision<=REV_0608
+		movea.w	(Signpost_addr).w,a1
+	else	; 0610 onwards
 		move.w	(Signpost_addr).w,d0
 		beq.s	loc_8375A
 		movea.w	d0,a1
+	endif
 		cmpi.l	#Obj_EndSign,(a1)
 		bne.s	loc_8375A			; If no signpost is active, branch
 		btst	#0,$38(a1)
@@ -176715,7 +177803,11 @@ word_8379E:
 ObjDat_HiddenMonitor:
 		dc.l Map_Monitor
 		dc.w make_art_tile(ArtTile_Monitors,0,0)
+	if gameRevision<=REV_0608
+		dc.w   $300
+	else	; 0610 onwards
 		dc.w   $280
+	endif
 		dc.b   $E, $10,   0,   0
 ; ---------------------------------------------------------------------------
 
@@ -176783,6 +177875,8 @@ loc_83844:
 		bmi.s	locret_838BC		; And also when the signpost is still moving up
 		cmpi.b	#8,(Current_zone).w
 		bne.s	loc_8389C
+	if gameRevision<=REV_0608 ; code was added from 0610 onwards
+	else
 		moveq	#0,d0				; Special code for handling the landing on Sandopolis 1's sand
 		cmpi.w	#$4210,x_pos(a0)
 		blo.s	loc_83884
@@ -176793,6 +177887,7 @@ loc_83884:
 		beq.s	loc_83894
 		move.w	d0,$3E(a0)
 		move.w	word_838BE(pc,d0.w),priority(a0)
+	endif
 
 loc_83894:
 		cmpi.w	#$9F2,y_pos(a0)
@@ -176812,8 +177907,11 @@ loc_838AA:
 locret_838BC:
 		rts
 ; ---------------------------------------------------------------------------
+	if gameRevision<=REV_0608 ; data was added from 0610 onwards
+	else
 word_838BE:
 		dc.w   $180,  $300
+	endif
 ; ---------------------------------------------------------------------------
 
 Obj_EndSignLanded:
@@ -176954,7 +178052,10 @@ Obj_SignpostStub:
 
 Obj_SignpostStubMain:
 		jsr	Refresh_ChildPosition(pc)
+	if gameRevision<=REV_0608 ; line was added from 0610 onwards
+	else
 		jsr	(Child_GetPriority).l
+	endif
 		jmp	(Child_Draw_Sprite).l
 
 ; =============== S U B R O U T I N E =======================================
@@ -193850,7 +194951,11 @@ loc_8D6CA:
 loc_8D6D6:
 		movea.w	parent3(a0),a1
 		bclr	#1,$38(a1)
+	if gameRevision<=REV_0608
+		jmp	(Delete_Current_Sprite).l
+	else	; 0610 onwards
 		jmp	(Go_Delete_Sprite).l
+	endif
 ; ---------------------------------------------------------------------------
 
 loc_8D6E6:
@@ -194070,8 +195175,11 @@ sub_8D8E6:
 		add.w	d0,d0
 		lea	word_8D944-2(pc,d0.w),a1
 		movea.w	(a1)+,a2
+	if gameRevision<=REV_0608	; code was added in 0610 onwards
+	else
 		btst	#Status_Invincible,status_secondary(a2)
 		bne.s	locret_8D942
+	endif
 		tst.b	object_control(a2)
 		bne.s	locret_8D942
 		move.w	a2,$44(a0)
@@ -194108,8 +195216,11 @@ sub_8D94A:
 		add.w	d0,d0
 		lea	word_8D944-2(pc,d0.w),a1
 		movea.w	(a1)+,a2
+	if gameRevision<=REV_0608	; code was added in 0610 onwards
+	else
 		btst	#Status_Invincible,status_secondary(a2)
 		bne.s	locret_8D9A6
+	endif
 		tst.b	object_control(a2)
 		bne.s	locret_8D9A6
 		move.w	a2,$44(a0)
@@ -198379,7 +199490,10 @@ loc_90926:
 		move.b	#1,(Respawn_table_keep).w
 		move.b	#1,(SK_special_stage_flag).w
 		move.b	(Saved2_last_star_post_hit).w,(Last_star_post_hit).w
+	if gameRevision<=REV_0608 ; line was added from 0610 onwards
+	else
 		move.b	(Player_1+status_secondary).w,(Saved2_status_secondary).w
+	endif
 
 loc_9095E:
 		jmp	(Draw_Sprite).l
@@ -198468,7 +199582,10 @@ sub_90A4C:
 		move.b	#$83,object_control(a1)
 		bset	#7,art_tile(a1)
 		move.b	#0,mapping_frame(a1)
+	if gameRevision<=REV_0608 ; line was added from 0610 onwards
+	else
 		move.b	#$1C,anim(a1)
+	endif
 		move.w	#$1640,x_pos(a1)
 		move.w	#$3A3,y_pos(a1)
 		rts
@@ -198691,7 +199808,10 @@ loc_90C58:
 		move.b	(Saved2_last_star_post_hit).w,(Last_star_post_hit).w
 		move.w	(Saved2_zone_and_act).w,(Current_zone_and_act).w
 		move.w	(Saved2_apparent_zone_and_act).w,(Apparent_zone_and_act).w
+	if gameRevision<=REV_0608 ; line was added from 0610 onwards
+	else
 		move.b	(Player_1+status_secondary).w,(Saved2_status_secondary).w
+	endif
 		ori.b	#$80,(Last_star_post_hit).w
 
 locret_90CA0:
@@ -198763,9 +199883,13 @@ loc_90D52:
 
 loc_90D5E:
 		bset	#0,(_unkFAB8).w
+	if gameRevision<=REV_0608
+		move.w	$44(a0),a1
+	else	; 0610 onwards
 		move.w	$44(a0),d0
 		beq.s	loc_90D72
 		movea.w	d0,a1
+	endif
 		bset	#5,$38(a1)
 
 loc_90D72:
@@ -201742,14 +202866,18 @@ S2K_Sprite_Lists:
 		dc.l S2KSprite_OOZ2		; 21
 		dc.l S2KSprite_MCZ1		; 22
 		dc.l S2KSprite_MCZ2		; 23
-	if gameRevision<=REV_0610
+	if gameRevision<=REV_0608
+		dc.l $33EF58			; 24
+	elseif gameRevision<=REV_0610	; 0610 onwards
 		dc.l $33F000			; 24
-	else
-		dc.l $33F06E	;byte_33F06E	; 24 (0612 onwards)
+	else	; 0612 onwards
+		dc.l $33F06E	;byte_33F06E	; 24
 	endif
-	if gameRevision<=REV_0610
+	if gameRevision<=REV_0608
+		dc.l $33F612
+	elseif gameRevision<=REV_0610	; 0610 onwards
 		dc.l $33F6BA			; 25
-	elseif gameRevision<=REV_0612
+	elseif gameRevision<=REV_0612	; 0612 onwards
 		dc.l $33F728			; 25 (0612)
 	else	; 0618 onwards
 		dc.l $33F74C	;byte_33F74C	; 25 (0618 onwards)
@@ -201807,10 +202935,16 @@ S2KSprite_MCZ2:
 		binclude "Levels/Misc/S2K Object Pos/MCZ_2.bin"
 		even
 S2KSprite_CPZ1:
+	if gameRevision<=REV_0608
+		binclude "Levels/Misc/S2K Object Pos/CPZ_1 (0608).bin"
+	else	; 0610 onwards
 		binclude "Levels/Misc/S2K Object Pos/CPZ_1.bin"
+	endif
 		even
 S2KSprite_CPZ2:
-	if gameRevision<=REV_0612
+	if gameRevision<=REV_0608
+		binclude "Levels/Misc/S2K Object Pos/CPZ_2 (0608).bin"
+	elseif gameRevision<=REV_0612	; 0610 onwards
 		binclude "Levels/Misc/S2K Object Pos/CPZ_2 (0612).bin"
 	else	; 0618 onwards
 		binclude "Levels/Misc/S2K Object Pos/CPZ_2.bin"
@@ -201824,7 +202958,11 @@ S2KSprite_ARZ1:
 	endif
 		even
 S2KSprite_ARZ2:
+	if gameRevision<=REV_0608
+		binclude "Levels/Misc/S2K Object Pos/ARZ_2 (0608).bin"
+	else	; 0610 onwards
 		binclude "Levels/Misc/S2K Object Pos/ARZ_2.bin"
+	endif
 		even
 S2KSprite_NULL:
 		dc.w $FFFF, 0, 0
@@ -202241,12 +203379,15 @@ ArtKos_SSResultsGeneral:
 ArtKos_SSResultsTKIcons:
 		binclude "General/Special Stage/Kosinski Art/SSResults Tails Knuckles Icons.kos"
 		even
+	if gameRevision<=REV_0608 ; data was added from 0610 onwards
+	else
 ArtKosM_TitleCardSKZone:
 		binclude "General/Sprites/Title Card/Title Card SK Zone.kosm"
 		even
 ArtKosM_TitleCardS3KZone:
 		binclude "General/Sprites/Title Card/Title Card S3K Zone.kosm"
 		even
+	endif
 ArtKosM_MHZTitleCard:
 		binclude "Levels/MHZ/KosinskiM Art/Title Card.kosm"
 		even
@@ -202317,7 +203458,11 @@ ArtKosM_SonicPlaneEnding:
 		binclude "General/Ending/KosinskiM Art/Sonic Plane Ending.kosm"
 		even
 ArtKosM_RobotnikSmug:
+	if gameRevision<=REV_0608
+		binclude "General/Ending/KosinskiM Art/Robotnik Standing Smug (0608).kosm"
+	else	; 0610 onwards
 		binclude "General/Ending/KosinskiM Art/Robotnik Standing Smug.kosm"
+	endif
 		even
 ArtKosM_SonicPlane:
 		binclude "General/Ending/KosinskiM Art/Sonic Plane.kosm"
@@ -202643,7 +203788,11 @@ ArtNem_BlueSphereSKLogo:
 		binclude "General/Blue Sphere/Nemesis Art/SK Logo.nem"
 		even
 ArtNem_BlueSphereTails:
+	if gameRevision<=REV_0608
+		binclude "General/Blue Sphere/Nemesis Art/Tails Pose (0608).nem"
+	else	; 0610 onwards
 		binclude "General/Blue Sphere/Nemesis Art/Tails Pose.nem"
+	endif
 		even
 	if gameRevision<=REV_0610 ; data was added from 0612 onwards
 	else
@@ -202746,6 +203895,10 @@ ArtNem_BonusStage:
 
 	if ~~strip_padding
 		align $100
+	
+	if gameRevision<=REV_0608 ; not needed from 0610 onwards
+		org	$195700	; AS shenanigans to get this working right
+	endif
 	endif
 
 FBZ_16x16_Kos:
@@ -203290,7 +204443,11 @@ AIZ1_Sprites:
 		binclude "Levels/AIZ/Object Pos/1.bin"
 		even
 AIZ2_Sprites:
+	if gameRevision<=REV_0608
+		binclude "Levels/AIZ/Object Pos/2-0608.bin"
+	else	; 0610 onwards
 		binclude "Levels/AIZ/Object Pos/2.bin"
+	endif
 		even
 AIZ1_Rings:
 		binclude "Levels/AIZ/Ring Pos/1.bin"
@@ -203304,7 +204461,11 @@ HCZ1_Sprites:
 		binclude "Levels/HCZ/Object Pos/1.bin"
 		even
 HCZ2_Sprites:
+	if gameRevision<=REV_0608
+		binclude "Levels/HCZ/Object Pos/2-0608.bin"
+	else	; 0610 onwards
 		binclude "Levels/HCZ/Object Pos/2.bin"
+	endif
 		even
 HCZ1_Rings:
 		binclude "Levels/HCZ/Ring Pos/1.bin"
@@ -204110,20 +205271,34 @@ AutoTunnel_19:
 SpriteTerminatB:
 		dc.w $FFFF, 0, 0
 LRZ1_Sprites:
-	if gameRevision<=REV_0612
+	if gameRevision<=REV_0608
+		binclude "Levels/LRZ/Object Pos/1-0608.bin"
+	elseif gameRevision<=REV_0612	; 0610 onwards
 		binclude "Levels/LRZ/Object Pos/1-0612.bin"
 	else	; 0618 onwards
 		binclude "Levels/LRZ/Object Pos/1.bin"
 	endif
 		even
 LRZ2_Sprites:
+	if gameRevision<=REV_0608
+		binclude "Levels/LRZ/Object Pos/2-0608.bin"
+	else	; 0610 onwards
 		binclude "Levels/LRZ/Object Pos/2.bin"
+	endif
 		even
 LRZ1_Rings:
+	if gameRevision<=REV_0608
+		binclude "Levels/LRZ/Ring Pos/1-0608.bin"
+	else	; 0610 onwards
 		binclude "Levels/LRZ/Ring Pos/1.bin"
+	endif
 		even
 LRZ2_Rings:
+	if gameRevision<=REV_0608
+		binclude "Levels/LRZ/Ring Pos/2-0608.bin"
+	else	; 0610 onwards
 		binclude "Levels/LRZ/Ring Pos/2.bin"
+	endif
 		even
 SpriteTerminatC:
 		dc.w $FFFF, 0, 0
@@ -204429,7 +205604,9 @@ SSLayoutData1_Kos:
 	endif
 		even
 SSLayoutData2_Kos:
-	if gameRevision<=REV_0610
+	if gameRevision<=REV_0608
+		binclude "General/Special Stage/Layout/SK Set 2-0608.kos"
+	elseif gameRevision<=REV_0610 ; 0610 onwards
 		binclude "General/Special Stage/Layout/SK Set 2-0610.kos"
 	elseif gameRevision<=REV_0612 ; 0612 onwards
 		binclude "General/Special Stage/Layout/SK Set 2-0612.kos"
