@@ -1,6 +1,5 @@
 ;
 ; SONIC & KNUCKLES (Final) - Disassembly
-;   By MDTravis
 ;
 ; Based on: https://github.com/sonicretro/skdisasm
 ;
